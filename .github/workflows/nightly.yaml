@@ -1,0 +1,68 @@
+# The full suite on next, once a night (the user, 2026-12-06: the light CI --
+# a pull request into next runs only the representative tests, quick-check.yaml).
+# A red run is fixed before the next pull request: the automerge script holds
+# next pull requests while the latest run of this workflow is red.
+# A schedule runs the copy of this file on the default branch (main), so it
+# starts once next has gone into main; it tests next, not main.  By hand:
+#   gh workflow run nightly.yaml -R ichirio/rtfreporter [-f ref=<branch>]
+on:
+  schedule:
+    # 03:00 JST
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The branch, tag or commit to test (blank: next)"
+        required: false
+        default: ""
+
+name: nightly
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ inputs.ref || 'next' }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    # (not "tests ...": these checks sit on main's commit, apart from the pull
+    # requests' tests* checks the automerge script reads)
+    name: nightly (ubuntu-latest, R release)
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'next' }}
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::testthat
+          needs: check
+
+      - name: The commit tested
+        run: git log -1 --format='%H %s'
+
+      - name: Install the package
+        run: R CMD INSTALL --no-docs --no-multiarch .
+
+      - name: Tests (every file)
+        shell: Rscript {0}
+        run: |
+          pkg <- read.dcf("DESCRIPTION", fields = "Package")[1L, 1L]
+          library(pkg, character.only = TRUE)
+          testthat::test_dir("tests/testthat", package = pkg, load_package = "installed",
+                             reporter = testthat::ProgressReporter$new(show_praise = FALSE),
+                             stop_on_failure = TRUE)
