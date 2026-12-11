@@ -865,6 +865,13 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
     v <- kv[[col]] %||% strsplit(col, sep, fixed = TRUE)[[1L]]
     if (k <= length(v)) v[[k]] else NA_character_
   }
+  # a column's values of the keys up to `key` (the outer keys first), one
+  # string: an inner key's span is one cell per value under each outer one
+  path_of <- function(col, key) {
+    key_of(col, key)
+    v <- kv[[col]] %||% strsplit(col, sep, fixed = TRUE)[[1L]]
+    paste(v[seq_len(min(match(key, keys), length(v)))], collapse = sep)
+  }
   n <- length(page_names)
   sel <- function(x) {
     out <- integer()
@@ -909,7 +916,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
     groups <- if (is.null(sp)) list(pos)
       else if (identical(sp, "each")) as.list(pos)
       else {
-        v <- vapply(page_names[pos], function(cc) key_of(cc, sp), "")
+        v <- vapply(page_names[pos], function(cc) path_of(cc, sp), "")
         unname(split(pos, factor(v, levels = unique(v))))
       }
     for (g in groups) {
