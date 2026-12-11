@@ -4826,3 +4826,4 @@
 "FT-PL1147-1","FR-PL1004","part","expect_true(all(startsWith(ln, ""plan_style(""))) | expect_false(grepl(""plan_titles"", msg, fixed = TRUE))","yes"
 "FT-PL1147-2","FR-PL1004","part","expect_identical(site_lines(site_msg(plan_apply(p1))), ""plan_style(border = \""nope\"")"") | the same for rtfreporter::plan_style(p0, ...)","yes"
 "FT-PL1147-3","FR-PL1004","part","expect_identical(ln, c(""plan_style(border = \""nope\"") (2 times)"", ...)) | expect_match(ln2, "" (2 times)"", fixed = TRUE)","yes"
+"FT-PL2058","FR-PL1005","asserts","expect_identical(vapply(top, `[[`, """", ""label""), c("""", ""Placebo"", ""Total"", ...)) | expect_identical(unlist(ch[[2L]]), c("""", rep(c(""F"", ""M""), 4L)))","yes"
