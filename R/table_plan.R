@@ -263,7 +263,7 @@
                order = c("vars", "name", "indent", "group_summary", "before",
                          "heading")),
   total = list(defaults = function(m) list(label = "Total", position = "last"),
-               order = c("label", "position", "direction")),
+               order = c("label", "position", "direction", "row_label", "over")),
   empty = list(defaults = function(m) c(
                  if (!isTRUE(m$.no_text)) list(text = "No subjects met the criteria."),
                  list(when = "auto", position = "last", .no_text = FALSE)),
@@ -2729,21 +2729,33 @@ plan_nest <- function(.plan, ...) {
 #'       the records with no `TRTA` and a grade fold `TRTA` instead, one
 #'       Total column per grade, as `cols = c(TRTA, variable)` with value /
 #'       change records without `TRTA` gives a Total group of the arms,
-#'       value and change under it.  A record that also leaves out another
+#'       value and change under it.  `over` names the keys instead.  A
+#'       record that also leaves out another
 #'       key every cell has -- the arms' N tabulated on its own, with no
 #'       `PARAM` -- is no Total: it only feeds the header's `{n}`.}
 #'     \item{`"rows"`}{the Total **row**, a shift table's margin: read
 #'       from the column key tabulated by the row keys, without the body's
 #'       variable (`ard_tabulate(x, variables = base_gr, by = PARAM)`
 #'       beside the body's `variables = worst_gr, by = c(PARAM, base_gr)`),
-#'       labelled `label` and placed by `position` in its block (the
+#'       labelled `row_label` and placed by `position` in its block (the
 #'       records with its row keys), also when the ARD gives the levels
 #'       no order.}
 #'     \item{`"both"`}{both, with the corner (a row key's own tabulation)
-#'       as the Total row's Total column.}
+#'       as the Total row's Total column.  A margin with no value of the
+#'       key totalled over (the arms) is the Total row under the Total
+#'       group of the arms.}
 #'   }
 #'   Only the body's analyses are read: a test or a difference has no
 #'   column key either, and is `plan_compare()`'s.
+#' @param row_label The label of the Total row (`direction = "rows"` or
+#'   `"both"`), one text.  Left out (`NULL`): `label`, or what an earlier
+#'   `plan_total()` said.
+#' @param over The column keys totalled over, by name; several at once: a
+#'   shift table's `over = c("TRT01A", "ANRIND")` gives each arm its Total
+#'   column (records with no `ANRIND`) and a Total group of the arms
+#'   (records with no `TRT01A`), the records with neither its own Total
+#'   column.  Left out (`NULL`): the key `direction` says, or what an
+#'   earlier `plan_total()` said.
 #'
 #' @return The plan, with one more layer.
 #' @family plan verbs
@@ -2784,17 +2796,27 @@ plan_nest <- function(.plan, ...) {
 #'   plan_total() |>
 #'   plan_apply("table")
 #' @export
-plan_total <- function(.plan, label = NULL, position = NULL, direction = NULL) {
+plan_total <- function(.plan, label = NULL, position = NULL, direction = NULL,
+                       row_label = NULL, over = NULL) {
   if (!is.null(label) && (!is.character(label) || length(label) != 1L ||
                           is.na(label) || !nzchar(label))) {
     .ard_stop("plan_total(label = ) is one text, the column's heading: \"Total\".")
+  }
+  if (!is.null(row_label) && (!is.character(row_label) || length(row_label) != 1L ||
+                              is.na(row_label) || !nzchar(row_label))) {
+    .ard_stop("plan_total(row_label = ) is one text, the Total row's label: \"Total\".")
+  }
+  if (!is.null(over) && (!is.character(over) || !length(over) || anyNA(over) ||
+                         !all(nzchar(over)) || anyDuplicated(over))) {
+    .ard_stop("plan_total(over = ) names column keys, each once: c(\"TRT01A\", \"ANRIND\").")
   }
   # left out (NULL), each is an earlier call's value or its default,
   # applied where the layers are resolved (.plan_resolve())
   if (!is.null(position)) position <- match.arg(position, c("last", "first"))
   if (!is.null(direction)) direction <- match.arg(direction, c("cols", "rows", "both"))
   .plan_layer(.plan, "total", list(label = label, position = position,
-                                   direction = direction))
+                                   direction = direction, row_label = row_label,
+                                   over = over))
 }
 
 # Rows dropped by a condition over the record -- `p >= 0.05` in any arm --
@@ -4841,35 +4863,39 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # cols = c(TRTA, AESEV), each arm's records with no AESEV make that arm's
   # total column; with cols = c(TRTA, variable) and AVAL / CHG records
   # without TRTA, the arms are totalled and value / change kept under the
-  # Total.  A record leaving out another key too -- the arms' N (BIGN), no
-  # PARAM -- is no Total; it only feeds the header's N.
+  # Total.  `over` names the keys instead, several at once (#1172): a shift
+  # table's each arm's Total and the arms' Total group, the records without
+  # either the Total group's Total column.  A record leaving out another
+  # key too -- the arms' N (BIGN), no PARAM -- is no Total; it only feeds
+  # the header's N.
   keys <- .plan_total_keys(plan, d, cols)
-  i <- .plan_total_fold(d, cols, keys)
+  i <- .plan_total_fold(d, cols, keys, tt$over)
   if (dir %in% c("rows", "both")) {
     d <- .plan_total_margins(plan, d, tt, cols, setdiff(keys, cols[i]))
   }
   if (identical(dir, "rows")) return(d)
   if (!cols[length(cols)] %in% names(d)) return(d)
-  at <- .plan_total_at(d, cols, i, keys)
-  cols <- cols[i]
-  k <- d[[cols]]
+  at <- .plan_total_at_set(d, cols, i, keys)
   if (!any(at)) {
     .ard_stop(sprintf(paste0(
       "plan_total(): the ARD has no overall rows, rows without %s.\n",
       "  Ask cards for them: the same analysis without `by` bound under it, ",
-      "or ard_stack(.overall = TRUE)."), cols))
+      "or ard_stack(.overall = TRUE)."), paste(cols[i], collapse = ", ")))
   }
-  if (tt$label %in% as.character(k)) {
-    .ard_stop(sprintf(paste0(
-      "plan_total(label = \"%s\"): %s already has a value \"%s\" ",
-      "(a Total made in the data?).  Keep one of the two."),
-      tt$label, cols, tt$label))
+  for (key in cols[i]) {
+    k <- d[[key]]
+    if (tt$label %in% as.character(k)) {
+      .ard_stop(sprintf(paste0(
+        "plan_total(label = \"%s\"): %s already has a value \"%s\" ",
+        "(a Total made in the data?).  Keep one of the two."),
+        tt$label, key, tt$label))
+    }
+    x <- as.character(k)
+    x[at & is.na(k)] <- tt$label
+    d[[key]] <- if (is.factor(k)) {
+      factor(x, levels = .plan_total_levels(levels(k), tt))
+    } else x
   }
-  x <- as.character(k)
-  x[at] <- tt$label
-  d[[cols]] <- if (is.factor(k)) {
-    factor(x, levels = .plan_total_levels(levels(k), tt))
-  } else x
   d
 }
 
@@ -4912,8 +4938,18 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
 }
 
 # plan_total(): the index of the column key totalled over -- the innermost
-# that has overall rows (.plan_total_at()), the innermost when none has.
-.plan_total_fold <- function(d, cols, keys = cols) {
+# that has overall rows (.plan_total_at()), the innermost when none has --
+# or the indices of the keys plan_total(over = ) names.
+.plan_total_fold <- function(d, cols, keys = cols, over = NULL) {
+  if (length(over)) {
+    bad <- setdiff(over, cols)
+    if (length(bad)) {
+      .ard_stop(sprintf("plan_total(over = ): %s is no column key of this table (cols: %s).",
+                        paste(dQuote(bad, FALSE), collapse = ", "),
+                        paste(cols, collapse = ", ")))
+    }
+    return(sort(match(over, cols)))
+  }
   n <- length(cols)
   if (n < 2L || !is.data.frame(d)) return(n)
   for (i in rev(seq_len(n))) {
@@ -4933,6 +4969,20 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     rep(NA_character_, nrow(d))
   body_ctx <- unique(ctx[!is.na(k)])
   is.na(k) & .plan_total_has(d, setdiff(keys, cols[i])) & .plan_total_body(d) &
+    ctx %in% body_ctx
+}
+
+# The overall rows for the column keys cols[i] together: a body statistic
+# with no value of one or more of them (and a value of the others), a value
+# of every other key the cells carry, of an analysis the body has.  One key:
+# .plan_total_at()'s.
+.plan_total_at_set <- function(d, cols, i, keys = cols) {
+  folded <- intersect(cols[i], names(d))
+  miss <- Reduce(`|`, lapply(folded, function(k) is.na(d[[k]])), rep(FALSE, nrow(d)))
+  ctx <- if ("context" %in% names(d)) as.character(d$context) else
+    rep(NA_character_, nrow(d))
+  body_ctx <- unique(ctx[.plan_total_has(d, folded)])
+  miss & .plan_total_has(d, setdiff(keys, cols[i])) & .plan_total_body(d) &
     ctx %in% body_ctx
 }
 
@@ -4970,7 +5020,7 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
       paste(sQuote(body), collapse = ", ")))
   }
   d$variable[m] <- body
-  if (".label" %in% names(d)) d$.label[m] <- tt$label
+  if (".label" %in% names(d)) d$.label[m] <- tt$row_label %||% tt$label
   if ("variable_level" %in% names(d)) {
     d$variable_level[m] <- if (is.list(d$variable_level)) list(NULL) else NA
   }
@@ -5099,17 +5149,18 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   cols <- as.character(unlist(out$cols, use.names = FALSE))
   if (!is.null(tt) && length(cols) && !identical(tt$direction %||% "cols", "rows")) {
     d <- plan$data
-    key <- cols[.plan_total_fold(d, cols, .plan_total_keys(plan, d, cols))]
-    lv <- out$levels[[key]]
-    if (is.null(lv) && is.data.frame(d) && key %in% names(d) &&
-        (length(cols) > 1L || identical(tt$position, "first"))) {
-      k <- d[[key]]
-      lv <- if (is.factor(k)) levels(k) else
-        .ard_first_seen(as.character(k[.plan_total_has(d, cols)]))
-    }
-    if (length(lv)) {
-      out$levels <- out$levels %||% list()
-      out$levels[[key]] <- .plan_total_levels(lv, tt)
+    for (key in cols[.plan_total_fold(d, cols, .plan_total_keys(plan, d, cols), tt$over)]) {
+      lv <- out$levels[[key]]
+      if (is.null(lv) && is.data.frame(d) && key %in% names(d) &&
+          (length(cols) > 1L || identical(tt$position, "first"))) {
+        k <- d[[key]]
+        lv <- if (is.factor(k)) levels(k) else
+          .ard_first_seen(as.character(k[.plan_total_has(d, cols)]))
+      }
+      if (length(lv)) {
+        out$levels <- out$levels %||% list()
+        out$levels[[key]] <- .plan_total_levels(lv, tt)
+      }
     }
   }
   out
@@ -5907,7 +5958,7 @@ plan_paginate_cols <- function(.plan, at = NULL, cut_by = NULL,
   # column it is; with two column keys, when the outer key is the one
   # folded (#1109), the Total group over the inner key's columns
   tt <- .plan_total_spec(plan)
-  if (!is.null(tt) && .plan_total_fold(d, cols, .plan_total_keys(plan, d, cols)) == 1L) {
+  if (!is.null(tt) && 1L %in% .plan_total_fold(d, cols, .plan_total_keys(plan, d, cols), tt$over)) {
     if (!is.null(total)) {
       out[[tt$label]] <- total
     } else {
