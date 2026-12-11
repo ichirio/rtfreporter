@@ -86,6 +86,8 @@ home:
 
           **Next release**:
 
+          - plan_total(over = ) totals several column keys at once (a shift table's each arm's Total and the arms' Total group), and row_label labels the Total row ([#1172](https://github.com/ichirio/rtfreporter/issues/1172)).
+
           **Later**:
 
           - More table sources, and sturdier reading of the ones there are
