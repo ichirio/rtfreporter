@@ -1729,6 +1729,24 @@ normalize_ard <- function(x, keys = NULL, hierarchy = character(),
   if (!"context" %in% names(d) || !"stat_name" %in% names(d)) {
     .ard_stop("`x` does not look like a cards ARD (no `context`/`stat_name` columns).")
   }
+  # An ARD of no row (a hierarchical table with no record): the columns a
+  # normalized one has, no row.  Normalized from one placeholder row, so the
+  # shape is never written twice.
+  if (!nrow(d)) {
+    one <- d[NA_integer_, , drop = FALSE]
+    rownames(one) <- NULL
+    one$context <- "categorical"
+    one$stat_name <- "n"
+    if ("variable" %in% names(one)) one$variable <- "x"
+    if ("stat" %in% names(one)) one$stat <- if (is.list(d$stat)) list(0) else 0
+    if ("stat_label" %in% names(one)) one$stat_label <- "n"
+    got <- normalize_ard(one, keys = keys, hierarchy = hierarchy, overall = overall,
+                         drop_contexts = drop_contexts,
+                         drop_key_variables = drop_key_variables, stack = stack,
+                         stack_sep = stack_sep, stack_nest = stack_nest,
+                         combine = combine)
+    return(got[0L, , drop = FALSE])
+  }
   ignored <- NULL
   total_n <- NULL
   if (length(drop_contexts)) {
