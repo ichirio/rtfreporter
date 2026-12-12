@@ -1,0 +1,37 @@
+# as_rtftables() on a list hands every one of its own arguments on to each
+# element; `first_rows` used to be validated and then dropped.
+
+.alf_df <- function() data.frame(a = paste0("r", 1:12), b = 1:12)
+
+.alf_rows <- function(p) vapply(p, function(z) NROW(z$data), 1L)
+
+test_that("list input keeps first_rows, as the single table does", {
+  d <- .alf_df()
+  one <- as_rtftables(d, split = "rows", split_rows = 5, first_rows = 3)
+  lst <- as_rtftables(list(t1 = d), split = "rows", split_rows = 5,
+                      first_rows = 3)
+  expect_identical(unname(.alf_rows(lst)), unname(.alf_rows(one)))
+  expect_identical(unname(.alf_rows(lst))[1], 3L)
+})
+
+test_that("every formal of as_rtftables.default reaches the list recursion", {
+  fm <- names(formals(as_rtftables.default))
+  body_txt <- paste(deparse(body(as_rtftables.default)), collapse = "\n")
+  expect_match(body_txt, "mget(setdiff(names(formals()), c(\"x\", \"...\"))",
+               fixed = TRUE)
+  d <- .alf_df()
+  direct <- as_rtftables(d, split = "rows", split_rows = 4, first_rows = 2,
+                         na = "-", cont_label = " (more)")
+  via <- as_rtftables(list(d), split = "rows", split_rows = 4, first_rows = 2,
+                      na = "-", cont_label = " (more)")
+  expect_identical(unname(.alf_rows(via)), unname(.alf_rows(direct)))
+  expect_true("first_rows" %in% fm)
+})
+
+test_that("an ARD with every row filtered out stops with a classed condition", {
+  ae <- data.frame(ARM = c("Placebo", "Active"), .label = "Headache",
+                   .kind = "categorical", stat_name = "n", stat = c(1, 2))
+  expect_error(widen_ard(ae, cols = "ARM", cells = list(categorical = "{n}"),
+                         filter = list(conds = list(quote(n >= 5)), any = TRUE, parents = "keep")),
+               class = "rtfreporter_all_rows_filtered")
+})

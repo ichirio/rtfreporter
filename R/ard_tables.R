@@ -3152,7 +3152,14 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
       ignored, .ard_tally(d[!keep, , drop = FALSE], "no template named it"))
   }
 
-  if (!length(pieces)) .ard_stop(.ard_no_cell_message(d, cells, stats))
+  if (!length(pieces)) {
+    # An ARD with no context left had every row filtered out; .plan_widen()
+    # catches that case by its class, not by the text of the message.
+    cls <- if (!length(.ard_first_seen(d$context))) "rtfreporter_all_rows_filtered"
+    stop(structure(class = c(cls, "error", "condition"),
+                   list(message = .ard_no_cell_message(d, cells, stats),
+                        call = NULL)))
+  }
   long <- do.call(rbind, pieces)
 
   # ---- explode the stashed key values into columns ------------------------
