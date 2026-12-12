@@ -44,7 +44,9 @@ The plan, with one more layer.
 when it has no body row (every row filtered out by \code{\link[=plan_filter]{plan_filter()}}, or
 none in the data) or when its overall row is 0 in every column; a table
 that is not empty is as it was.  So one plan serves a study whether or
-not the events happened.
+not the events happened.  A 0-row ARD (no record at all) is such a table:
+its columns are the values \code{\link[=plan_levels]{plan_levels()}} gives the column key (the label
+column alone without), and the row says it is empty.
 }
 \examples{
 # Invented counts: no subject had a serious adverse event

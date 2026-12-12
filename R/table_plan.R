@@ -3207,7 +3207,9 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #' when it has no body row (every row filtered out by [plan_filter()], or
 #' none in the data) or when its overall row is 0 in every column; a table
 #' that is not empty is as it was.  So one plan serves a study whether or
-#' not the events happened.
+#' not the events happened.  A 0-row ARD (no record at all) is such a table:
+#' its columns are the values [plan_levels()] gives the column key (the label
+#' column alone without), and the row says it is empty.
 #'
 #' @param .plan A [table_plan()].
 #' @param text The row's text, one string, in the row label column (the
@@ -4516,7 +4518,10 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
 
   # A long frame of no rows -- a cards ARD or one built by hand -- has no
   # cell to make; said here, before the spread trips over it in R's words.
-  if (is.data.frame(.plan$data) && !nrow(.plan$data)) {
+  # With plan_empty() that is no error: the table is its column headers
+  # and the empty text (see .plan_widen()).
+  if (is.data.frame(.plan$data) && !nrow(.plan$data) &&
+      !length(.plan_of(.plan, "empty"))) {
     .ard_stop(paste0(
       "The long frame has no rows. No cell was produced, so there is ",
       "nothing to widen.\n  Check the filter or the data that made it."))
@@ -4677,12 +4682,42 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
 }
 
 
+# The table of a long frame with no row: widen_ard() on one placeholder row
+# a level of the column key plan_levels() names, cut to no row.  Without
+# levels (the headers are in no data) the table has its label column only.
+.plan_widen_none <- function(x, s_args) {
+  ck <- intersect(as.character(unlist(s_args$cols)), names(x))
+  lv <- s_args$levels[ck]
+  lv <- lv[!vapply(lv, is.null, NA)]
+  if (!length(lv)) return(data.frame(label = character(), stringsAsFactors = FALSE))
+  n <- length(lv[[1L]])
+  d <- x[rep(NA_integer_, n), , drop = FALSE]
+  rownames(d) <- NULL
+  for (k in names(lv)) d[[k]] <- unname(as.character(lv[[k]]))
+  d$.label <- ""
+  d$variable <- ""
+  d$stat_name <- "n"
+  d$stat <- rep(0, n)
+  d$stat_fmt <- "0"
+  d$.kind <- "categorical"
+  d$.overall <- FALSE
+  d$.key_own <- FALSE
+  d$context <- "categorical"
+  a <- s_args
+  a$filter <- NULL
+  do.call(widen_ard, c(list(x = d), a))[0L, , drop = FALSE]
+}
+
 # widen_ard() as the plan calls it.  A plan with plan_empty() whose filter
 # took every row (an ARD with no overall row the filter keeps): no cell is
 # left to widen, and widen_ard() stops -- the table is then its columns with
 # no row, made without the filter, for plan_empty() to say it is empty
 # (#750).  Any other error stands.
 .plan_widen <- function(x, s_args, empty = FALSE) {
+  # A long frame of no rows (a hierarchical table with no record): the
+  # columns are the values plan_levels() gives the column key, one dummy
+  # row each to name them, and the table has no row -- plan_empty() says so.
+  if (empty && !nrow(x)) return(.plan_widen_none(x, s_args))
   if (!empty || is.null(s_args$filter)) return(do.call(widen_ard, c(list(x = x), s_args)))
   tryCatch(do.call(widen_ard, c(list(x = x), s_args)), error = function(err) {
     if (!grepl("every row was filtered out", conditionMessage(err), fixed = TRUE)) stop(err)
