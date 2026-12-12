@@ -1062,23 +1062,13 @@ as_rtftables.default <- function(x,
       spec_default <- is.data.frame(x[[i]]) && !lst_default &&
         (!is.null(listing) ||
            !is.null(attr(x[[i]], "rtf_listing", exact = TRUE)))
-      args <- list(
-        read_meta = read_meta, max_rows = max_rows, split = split,
-        split_rows = split_rows, group_col = group_col, group_by = group_by,
-        page_by = page_by, sort_by = sort_by, sort_desc = sort_desc,
-        cont_label = cont_label, min_group_rows = min_group_rows,
-        blank_rows = blank_rows, blank_row_first = blank_row_first,
-        blank_row_end = blank_row_end, count_blank_rows = count_blank_rows,
-        align_count_pct = align_count_pct,
-        cell_format = cell_format, na = na,
-        collapse_repeats = collapse_repeats,
-        drop_cols = drop_cols, listing = listing,
-        # The flat family has already been folded into the spec, so only the
-        # spec is forwarded -- passing both would trip its own guard.
-        stub = stub_spec_obj,
-        header_sep = header_sep,
-        auto_width = auto_width, table_width_twips = table_width_twips,
-        border = border, style = style)
+      # Every formal of this method is forwarded, taken from formals() so that
+      # a new argument cannot be left out of the recursion again (`first_rows`
+      # was).  `x` is the one recursed over and `...` is added below; the
+      # flat stub family has already been folded into the spec, so only the
+      # spec is forwarded -- passing both would trip its own guard.
+      args <- mget(setdiff(names(formals()), c("x", "...")), inherits = FALSE)
+      args["stub"] <- list(stub_spec_obj)
       if ((lst_default || spec_default) && !split_given) args$split <- NULL
       if ((lst_default || spec_default) && !group_by_given) {
         args$group_by <- NULL

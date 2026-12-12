@@ -4719,8 +4719,7 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # row each to name them, and the table has no row -- plan_empty() says so.
   if (empty && !nrow(x)) return(.plan_widen_none(x, s_args))
   if (!empty || is.null(s_args$filter)) return(do.call(widen_ard, c(list(x = x), s_args)))
-  tryCatch(do.call(widen_ard, c(list(x = x), s_args)), error = function(err) {
-    if (!grepl("every row was filtered out", conditionMessage(err), fixed = TRUE)) stop(err)
+  tryCatch(do.call(widen_ard, c(list(x = x), s_args)), rtfreporter_all_rows_filtered = function(err) {
     a <- s_args
     a$filter <- NULL
     whole <- tryCatch(do.call(widen_ard, c(list(x = x), a)), error = function(e) NULL)
