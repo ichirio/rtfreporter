@@ -67,8 +67,7 @@ input coordinates.}
 \item{read_meta}{Controls metadata extraction from the source table:
 \describe{
 \item{\code{TRUE}}{(default) read everything in the table above.}
-\item{\code{FALSE}}{use only the rendered body -- equivalent to the old
-\code{paginate()}.  \code{NULL} is the same.}
+\item{\code{FALSE}}{use only the rendered body.  \code{NULL} is the same.}
 \item{a character vector}{of tokens, by source below.}
 }
 Anything else (\code{NA}, a number, two logicals, a token \code{NA}) is an
@@ -318,8 +317,7 @@ than \code{min_group_rows} of the group's child rows (the rows after its first
 row), the whole group is moved to the next page; and a cut inside a group
 is pulled back so at least \code{min_group_rows} of its rows go on to the next
 page.  This prevents a lone group header being stranded at the foot of a
-page with none (or too few) of its members.  Set to \code{0} to disable (the
-previous behaviour).}
+page with none (or too few) of its members.  Set to \code{0} to disable.}
 
 \item{blank_rows}{Where to insert blank separator rows in the body.  \code{NULL}
 (default) inserts none (but an \code{rtf_blank_rows} attribute already on the
@@ -428,7 +426,7 @@ what each one does, and the contract in \code{?fmt_right_align} for writing
 your own.}
 
 \item{na}{Text to print for a \strong{missing value} (default \code{""}, an empty
-cell -- the previous behaviour).
+cell).
 \describe{
 \item{Where}{Applied to every column, the row-label column included,
 and \strong{independently of \code{align_count_pct} / \code{cell_format}} -- those

@@ -74,7 +74,7 @@ rows default to left-aligned and draw no rule:
 
 \item{auto_section}{Logical.  When \code{TRUE} and \code{tables} is a \strong{named}
 list, each name is used as a per-section heading appended to the common
-header defined by \code{rtf_section(secinfo = ...)} (called without a \code{page}
+header defined by \code{rtf_section(header = ...)} (called without a \code{page}
 argument).  \code{NULL} (default): what the pages say --- a plan's
 \code{plan_paginate_group(heading_at = "section")} --- else \code{FALSE}.
 \describe{
@@ -215,7 +215,7 @@ t2 <- data.frame(Parameter = c("Weight (kg)", "Height (cm)"),
                  Value = c("78.0 (12.1)", "170 (9.5)"))
 
 doc <- rtf_document() |>
-  rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL)) |>
+  rtf_section(page = 1, header = NULL, footer = NULL) |>
   rtf_tables(
     list(rtftable(t1, border = "tfl", col_rel_width = c(2, 1)),
          rtftable(t2, border = "tfl", col_rel_width = c(2, 1))),

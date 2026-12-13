@@ -2589,7 +2589,7 @@
 #' @param file_path Output RTF file path.  `NULL` (default): the document's
 #'   own, `rtf_document(file = )`; one given here wins.
 #' @param overwrite Logical; whether to write over an existing file.  `TRUE`
-#'   (the default since 0.8.2.9039): a report program is run again and again,
+#'   (the default): a report program is run again and again,
 #'   as `write.csv()` and `ggsave()` write over theirs.  `FALSE` stops when the
 #'   file is there.  Anything but `TRUE` or `FALSE` is an error.
 #' @param program Overrides, for this one file, the program the document
@@ -2659,7 +2659,7 @@
 #'   c(l = "SD = Standard Deviation."),
 #'   c(l = "{PROGRAM_FULL}      Generated on: {DATETIME}")))
 #' doc <- rtf_document(program = "programs/t_dm.R") |>
-#'   rtf_section(page = 1, secinfo = list(footer = footer)) |>
+#'   rtf_section(page = 1, footer = footer) |>
 #'   rtf_tables(tbl)
 #' generate_rtfreport(doc, "t_dm.rtf")
 #' ```
@@ -2672,7 +2672,7 @@
 #' @examples
 #' df  <- data.frame(Parameter = "Age, Mean (SD)", Value = "75.1 (8.2)")
 #' doc <- rtf_document() |>
-#'   rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL)) |>
+#'   rtf_section(page = 1, header = NULL, footer = NULL) |>
 #'   rtf_tables(as_rtftables(df), titles = list("Table 14.1.1"))
 #'
 #' out <- tempfile(fileext = ".rtf")     # write to a temporary file
@@ -2686,10 +2686,10 @@
 #'   Placebo   = c("", "74.8 (8.1)", "", "40 (50.0)", "40 (50.0)"),
 #'   Drug      = c("", "75.4 (8.3)", "", "42 (52.5)", "38 (47.5)"))
 #' doc <- rtf_document(tokens = list(STUDY = "DEMO-01")) |>
-#'   rtf_section(page = 1, secinfo = list(
+#'   rtf_section(page = 1,
 #'     header = rtf_header(list(c(l = "Study {STUDY}",
 #'                                r = "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"))),
-#'     footer = rtf_footer(list(c(l = "Generated on: {DATETIME}"))))) |>
+#'     footer = rtf_footer(list(c(l = "Generated on: {DATETIME}")))) |>
 #'   rtf_tables(as_rtftables(dm),
 #'              titles = list(c("Table 14.1.1", "Demographics")),
 #'              footnotes = list("SD = Standard Deviation."))

@@ -75,7 +75,7 @@ so here, once, instead of being asked again by every verb.  Name only
 the parts your frame calls something else.}
 
 \item{show_keys}{Row keys this table also shows \strong{as variables}.
-\code{NULL} (default): none, as before.
+\code{NULL} (default): none.
 \describe{
 \item{What it does}{A key's own counts
 (\code{cards::ard_tabulate(adsl, by = TRT, variables = SEX)}), which

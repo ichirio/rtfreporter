@@ -85,7 +85,7 @@
 #' `"n"` / `"Mean (SD)"`, never `NA` and never equal to the parent) are left
 #' untouched, so a parent label row keeps its empty cells and the stats stay on
 #' the indented leaf rows.  Set `group_summary = "none"` to disable the folding
-#' (an `NA` leaf then becomes an empty indented row, as before) -- note the
+#' (an `NA` leaf then becomes an empty indented row) -- note the
 #' disable token is `"none"`, distinct from the `"empty"` trigger.
 #'
 #' With more than two `vars`, each additional level indents one step
@@ -113,7 +113,7 @@
 #' @param layout How the hierarchy is laid out.
 #'   \describe{
 #'     \item{`"merged"`}{(default) the hierarchy columns are replaced by one
-#'       indented stub column -- the historical behaviour.}
+#'       indented stub column.}
 #'     \item{`"columns"`}{the hierarchy columns are **kept**, in their
 #'       original positions and with their own headers.  A group value moves
 #'       onto its own row and is blank on that group's member rows, whose leaf
@@ -122,7 +122,7 @@
 #'   }
 #' @param label_span Render each group's label row as **one cell spanning the
 #'   table** instead of a stub cell followed by empty ones.  `FALSE` by
-#'   default, which is the historical look.
+#'   default, which keeps the stub cell and the empty ones.
 #'   \describe{
 #'     \item{Which layout}{Applies to `layout = "merged"` only;
 #'       `layout = "columns"` keeps the group value in its own column and so
