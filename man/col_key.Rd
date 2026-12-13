@@ -50,7 +50,7 @@ is an error for a selector to match no column, or to match columns that are
 not adjacent -- a header cell can only span a contiguous range.
 }
 \examples{
-# Data columns: Placebo____Day 1, Placebo____Day 7, TAK-003____Day 1, ...
+# Data columns: Placebo____Day 1, Placebo____Day 7, Drug X____Day 1, ...
 col_cell(col_key("Placebo"), "Placebo\n(N=60)")
 
 # Every "Day 1" column, whichever arm it belongs to:

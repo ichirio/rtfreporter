@@ -273,8 +273,7 @@
 #' @param read_meta Controls metadata extraction from the source table:
 #'   \describe{
 #'     \item{`TRUE`}{(default) read everything in the table above.}
-#'     \item{`FALSE`}{use only the rendered body -- equivalent to the old
-#'       `paginate()`.  `NULL` is the same.}
+#'     \item{`FALSE`}{use only the rendered body.  `NULL` is the same.}
 #'     \item{a character vector}{of tokens, by source below.}
 #'   }
 #'   Anything else (`NA`, a number, two logicals, a token `NA`) is an
@@ -567,8 +566,7 @@
 #'   row), the whole group is moved to the next page; and a cut inside a group
 #'   is pulled back so at least `min_group_rows` of its rows go on to the next
 #'   page.  This prevents a lone group header being stranded at the foot of a
-#'   page with none (or too few) of its members.  Set to `0` to disable (the
-#'   previous behaviour).
+#'   page with none (or too few) of its members.  Set to `0` to disable.
 #' @param count_blank_rows Logical (default `FALSE`).  What `max_rows` counts.
 #'   \describe{
 #'     \item{`TRUE`}{`max_rows` is the number of rows the page **prints**:
@@ -617,7 +615,7 @@
 #'   what each one does, and the contract in `?fmt_right_align` for writing
 #'   your own.
 #' @param na Text to print for a **missing value** (default `""`, an empty
-#'   cell -- the previous behaviour).
+#'   cell).
 #'   \describe{
 #'     \item{Where}{Applied to every column, the row-label column included,
 #'       and **independently of `align_count_pct` / `cell_format`** -- those
@@ -789,7 +787,7 @@
 #'       separator (e.g. id columns such as `label`) keep their name on the
 #'       bottom (leaf) row with blank cells above.}
 #'     \item{Default}{Recognizes **both** built-in delimiters: `"____"`
-#'       (from `ydisctools::pivot_stats_wider()`) and `"___tlang_delim___"`
+#'       (used by some table tools) and `"___tlang_delim___"`
 #'       (tfrmt's column delimiter).}
 #'     \item{Your own}{Pass your own separator(s), a character vector, to
 #'       override, or `NULL` (or `character(0)`) to disable (use the plain
@@ -1270,7 +1268,7 @@ as_rtftables.default <- function(x,
     # Header from the column display names: a column's `label` attribute
     # (read_meta "labels" token, on by default) wins over its name, and the
     # resulting names feed the spanning-header reconstruction of delimited
-    # names (e.g. ydisctools "cohort1____trt1" or tfrmt
+    # names (e.g. "cohort1____trt1" or tfrmt
     # "cohort1___tlang_delim___trt1").  An explicit user `col_header`
     # (via ...) always wins, so skip then.
     if (is.null(kw$col_header) && is.null(user_args$col_header)) {
@@ -1716,7 +1714,7 @@ as_rtftables.default <- function(x,
 #'
 #' my_header <- rtf_header(rows = list(c(l = "Study XYZ-001")))
 #' doc <- rtf_document() |>
-#'   rtf_section(secinfo = list(header = my_header)) |>
+#'   rtf_section(header = my_header) |>
 #'   rtf_tables(sections, auto_section = TRUE)
 #'
 #' @export

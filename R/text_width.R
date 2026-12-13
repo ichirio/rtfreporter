@@ -48,7 +48,7 @@
 #'   `text`).
 #'
 #' @examples
-#' text_width_in("Hello, World!")          # ~0.88 inches at 9pt Courier New
+#' text_width_in("Hello, World!")          # ~0.98 inches at 9pt Courier New
 #' text_width_in("abc", font_size_half_points = 24)   # 12pt
 #'
 #' @export

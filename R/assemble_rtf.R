@@ -62,7 +62,7 @@
 #   page of the new section -- a "phantom rule" right below the
 #   header band.
 #
-# INVISIBILITY (matches ydisctools / Yenu's r2rtf TOC strategy):
+# INVISIBILITY (matches the r2rtf TOC strategy):
 #   \cf2          -> white text colour (rtfreporter reserves
 #                    colour-table index 2 for white; see
 #                    .build_color_table_rtf()).  White-on-white renders
@@ -899,8 +899,7 @@
 #' `toc` can take any of these shapes:
 #'
 #' \describe{
-#'   \item{`NULL` (default)}{no TOC, no bookmarks.  Byte-for-byte the
-#'     pre-v0.0.29 behaviour.}
+#'   \item{`NULL` (default)}{no TOC, no bookmarks.}
 #'   \item{`"auto"`}{each input file's title as a level-1 TOC entry.  The
 #'     title is the file's title rows (the centred bold rows [rtf_titles()]
 #'     writes at the top of the body), read as the file shows them and

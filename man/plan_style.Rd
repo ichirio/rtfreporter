@@ -91,8 +91,8 @@ the names \code{\link[=rtf_table_style]{rtf_table_style()}} gives them.}
 \item{border_group}{An \code{\link[=rtf_border]{rtf_border()}} drawn under the \strong{last row of
 each row group}, the groups \code{\link[=plan_row_group]{plan_row_group()}}'s \code{mode} finds.  A
 plan with no \code{plan_row_group()} has no groups, so nothing is drawn.
-\code{NULL} (the default) draws nothing, and the table is written exactly
-as before.  It is one
+\code{NULL} (the default) draws nothing, and the table has no
+such rule.  It is one
 of the \verb{border_*} zones, and goes with \code{border} as they do.
 The rule goes to the group's last body row, not to a blank row
 between groups, and a group cut by a page break has it under its

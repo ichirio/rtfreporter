@@ -30,8 +30,8 @@
 #' joined -- again as SAS `CATX` does.  Source data read from a SAS-shaped
 #' export is routinely padded, and padding that survived into a joined cell
 #' would push the text over the column width for no visible reason.  (This is
-#' the one place the function differs from `ydisctools::catx()`, which keeps
-#' the padding.)
+#' the one place the function differs from some other `catx()`
+#' implementations, which keep the padding.)
 #'
 #' @param sep Separator, a single string.  It is inserted only *between*
 #'   values that survive, so it never appears at the start or the end.
