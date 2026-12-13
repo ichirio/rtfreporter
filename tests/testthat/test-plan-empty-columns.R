@@ -60,14 +60,33 @@ test_that("plan_compare() on a 0-row ARD stops on a name the table has, as with 
   expect_error(suppressMessages(plan_apply(p(d[0L, ]), "table")), "already")
 })
 
-test_that("plan_total() on a 0-row ARD with two column keys asks for over", {
-  d <- .pe_ard()
-  d$V <- "x"
-  p <- table_plan(d[0L, ], cols = c("TRT", "V"), rows = c(param = "variable"),
-                  label = c(row = "stat_name")) |>
+test_that("plan_total() on a 0-row ARD with two column keys has the columns of the same plan on records", {
+  d <- data.frame(TRT = rep(c("A", "B"), each = 3), V = rep(c("x", "y", NA), 2),
+                  variable = "AE", stat_name = "n", stat = 1:6,
+                  context = "summary", .kind = "categorical",
+                  stringsAsFactors = FALSE)
+  p <- function(x) table_plan(x, cols = c("TRT", "V"), rows = c(param = "variable"),
+                              label = c(row = "stat_name")) |>
     plan_cells(c(n = "{n:.0f}"), notes = FALSE) |>
     plan_levels(TRT = c("A", "B"), V = c("x", "y")) |>
-    plan_total() |>
+    plan_total(position = "last") |>
     plan_empty("None.")
-  expect_error(suppressMessages(plan_apply(p, "table")), "over")
+  full <- .pe_names(p(d))
+  none <- .pe_names(p(d[0L, ]))
+  expect_true("A____Total" %in% full)
+  expect_identical(none, full)
+})
+
+test_that("plan_compare(position = \"first\") with rows named in part is placed as with records", {
+  d <- .pe_ard()
+  d$AVISIT <- "V1"
+  p <- function(x) table_plan(x, cols = "TRT", rows = c(param = "variable", "AVISIT"),
+                              label = c(row = "stat_name")) |>
+    plan_cells(c(n = "{n:.0f}"), notes = FALSE) |>
+    plan_levels(TRT = c("A", "B"), CMP = "A vs B") |>
+    plan_compare(p = "{p.value:.3f}", position = "first") |>
+    plan_empty("None.")
+  full <- .pe_names(p(d))
+  none <- .pe_names(p(d[0L, ]))
+  expect_identical(which(none == "p"), which(full == "p"))
 })

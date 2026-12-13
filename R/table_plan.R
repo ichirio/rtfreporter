@@ -4693,10 +4693,14 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     return(.plan_widen_none_cmp(
       data.frame(label = character(), stringsAsFactors = FALSE), s_args))
   }
-  n <- length(lv[[1L]])
+  # every combination of the keys' levels (the keys may have a different
+  # number each: a Total is one more level of one key)
+  grid <- expand.grid(lapply(lv, function(v) unname(as.character(v))),
+                      KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE)
+  n <- nrow(grid)
   d <- x[rep(NA_integer_, n), , drop = FALSE]
   rownames(d) <- NULL
-  for (k in names(lv)) d[[k]] <- unname(as.character(lv[[k]]))
+  for (k in names(lv)) d[[k]] <- grid[[k]]
   d$.label <- ""
   d$variable <- ""
   d$stat_name <- "n"
@@ -4738,7 +4742,10 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   if (identical(spec$position, "first")) {
     ids <- c(if (!is.null(s_args$rows)) {
       r <- s_args$rows
-      if (is.null(names(r))) as.character(unlist(r, use.names = FALSE)) else names(r)
+      v <- as.character(unlist(r, use.names = FALSE))
+      nm <- names(r)
+      # a row key without a name is the column it reads
+      if (is.null(nm)) v else ifelse(nzchar(nm), nm, v)
     }, "label", names(s_args$label))
     old <- setdiff(names(tbl), new_cols)
     n_id <- 0L
@@ -5233,14 +5240,6 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   cols <- as.character(unlist(out$cols, use.names = FALSE))
   if (!is.null(tt) && length(cols) && !identical(tt$direction %||% "cols", "rows")) {
     d <- plan$data
-    # no record to say which key the Total is read over: `over` must
-    if (is.data.frame(d) && !nrow(d) && length(cols) > 1L && is.null(tt$over) &&
-        length(.plan_resolve(plan, "empty"))) {
-      .ard_stop(paste0(
-        "plan_total(): the ARD has no row, so the column key a Total is read ",
-        "over cannot be told.\n  Name it with plan_total(over = ), one of: ",
-        paste(cols, collapse = ", "), "."))
-    }
     for (key in cols[.plan_total_fold(d, cols, .plan_total_keys(plan, d, cols), tt$over)]) {
       lv <- out$levels[[key]]
       if (is.null(lv) && is.data.frame(d) && key %in% names(d) &&
