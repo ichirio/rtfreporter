@@ -171,7 +171,7 @@ test_that("page tokens resolve in the title band, in both title formats", {
   for (fmt in c("text", "table")) {
     txt <- .render_bands_for_token_test(
       "Table 6-3.7 (Page {PAGE} of {TOTAL_PAGES})", "note", title_format = fmt)
-    # Novartis-style: the number is part of the title line itself.
+    # number-in-title style: the number is part of the title line itself.
     expect_match(txt, "Page 1 of 3", fixed = TRUE, info = fmt)
     expect_match(txt, "Page 3 of 3", fixed = TRUE, info = fmt)
     expect_false(grepl("{PAGE}", txt, fixed = TRUE), info = fmt)

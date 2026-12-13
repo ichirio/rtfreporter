@@ -116,7 +116,7 @@ test_that("FT-TB5205 [FR-TB205]: layout = columns refuses label_span = TRUE and 
     do.call(rbind, lapply(c("1", "2"), function(pg) {
       x <- data.frame(period = per, page = pg, row_grp1 = "SOC",
                       label = c("Mild", "Severe"), stringsAsFactors = FALSE)
-      for (a in c("Placebo", "TAK-003")) for (v in paste("Day", 1:2)) x[[paste0(a, "____", v)]] <- "1"
+      for (a in c("Placebo", "Drug X")) for (v in paste("Day", 1:2)) x[[paste0(a, "____", v)]] <- "1"
       x
     }))))
   as_rtftables(d, split = "by_value", group_col = "period", page_by = "page",
@@ -125,7 +125,7 @@ test_that("FT-TB5205 [FR-TB205]: layout = columns refuses label_span = TRUE and 
 }
 .t3_hdr <- function(second = "Placebo\n(N={n_pbo})") {
   rtf_col_header(list(col_cell(1L, ""), col_cell(c(2L, 3L), second),
-                      col_cell(c(4L, 5L), "TAK-003\n(N={n_trt})")),
+                      col_cell(c(4L, 5L), "Drug X\n(N={n_trt})")),
                  c("Sev", rep(paste("Day", 1:2), 2L)))
 }
 .t3_vals <- function() {

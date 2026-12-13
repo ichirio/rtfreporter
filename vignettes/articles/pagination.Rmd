@@ -831,7 +831,7 @@ hdr <- rtf_col_header(
        col_cell(c( 2L,  9L), "Placebo
 (N={n_pbo})
 n(%)"),
-       col_cell(c(10L, 17L), "TAK-003
+       col_cell(c(10L, 17L), "Drug X
 (N={n_trt})
 n(%)")),
   c("Parameter", rep(VISITS, 2))
@@ -864,7 +864,7 @@ header_map(pages)
 #>  1    Period 1...1  Period 1 1    1   2    2    9  "Placebo
 (N=120)
 n(%)"
-#>  1    Period 1...1  Period 1 1    1   3    10   17 "TAK-003
+#>  1    Period 1...1  Period 1 1    1   3    10   17 "Drug X
 (N=115)
 n(%)"
 ```
