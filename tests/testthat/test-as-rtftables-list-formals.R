@@ -35,3 +35,16 @@ test_that("an ARD with every row filtered out stops with a classed condition", {
                          filter = list(conds = list(quote(n >= 5)), any = TRUE, parents = "keep")),
                class = "rtfreporter_all_rows_filtered")
 })
+
+test_that("list input gives first_rows to the first element only", {
+  d1 <- .alf_df()
+  d2 <- .alf_df()
+  d2$b <- d2$b * 2L
+  one <- as_rtftables(d1, split = "rows", split_rows = 5, first_rows = 3)
+  rest <- as_rtftables(d2, split = "rows", split_rows = 5)
+  both <- as_rtftables(list(d1, d2), split = "rows", split_rows = 5,
+                       first_rows = 3)
+  expect_identical(unname(.alf_rows(both)),
+                   unname(c(.alf_rows(one), .alf_rows(rest))))
+  expect_identical(both[[length(one) + 1L]]$data, rest[[1L]]$data)
+})
