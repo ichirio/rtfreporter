@@ -26,11 +26,3 @@ then hand them to \code{\link[=generate_rtfreport]{generate_rtfreport()}}. An \c
 render product that \code{generate_rtfreport()} also accepts, and this method lets
 you inspect one if you hold it.
 }
-\examples{
-# An rtfreport is not built by users; the package's own constructor is
-# reached here only to have one to print.  (generate_rtfreport() returns
-# the file path, not the report.)
-rep <- utils::getFromNamespace(".new_rtfreport", "rtfreporter")()
-print(rep)
-
-}

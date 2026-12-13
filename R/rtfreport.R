@@ -591,13 +591,6 @@ rtf_footer <- function(rows,
 #'
 #' @return `x`, invisibly. Called for the side effect of printing the summary.
 #'
-#' @examples
-#' # An rtfreport is not built by users; the package's own constructor is
-#' # reached here only to have one to print.  (generate_rtfreport() returns
-#' # the file path, not the report.)
-#' rep <- utils::getFromNamespace(".new_rtfreport", "rtfreporter")()
-#' print(rep)
-#'
 #' @export
 print.rtfreport <- function(x, ...) {
   np <- length(x$pages)
