@@ -4689,7 +4689,10 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   ck <- intersect(as.character(unlist(s_args$cols)), names(x))
   lv <- s_args$levels[ck]
   lv <- lv[!vapply(lv, is.null, NA)]
-  if (!length(lv)) return(data.frame(label = character(), stringsAsFactors = FALSE))
+  if (!length(lv)) {
+    return(.plan_widen_none_cmp(
+      data.frame(label = character(), stringsAsFactors = FALSE), s_args$compare))
+  }
   n <- length(lv[[1L]])
   d <- x[rep(NA_integer_, n), , drop = FALSE]
   rownames(d) <- NULL
@@ -4705,7 +4708,20 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   d$context <- "categorical"
   a <- s_args
   a$filter <- NULL
-  do.call(widen_ard, c(list(x = d), a))[0L, , drop = FALSE]
+  .plan_widen_none_cmp(do.call(widen_ard, c(list(x = d), a))[0L, , drop = FALSE],
+                       s_args$compare)
+}
+
+# plan_compare()'s columns on a table of no row: no comparison record names
+# them, so they are the spec's own names, first or last (#1179).
+.plan_widen_none_cmp <- function(tbl, spec) {
+  nm <- setdiff(names(spec$cols), names(tbl))
+  if (!length(nm)) return(tbl)
+  for (k in nm) tbl[[k]] <- character()
+  if (identical(spec$position, "first")) {
+    tbl <- tbl[c(names(tbl)[1L], nm, setdiff(names(tbl)[-1L], nm))]
+  }
+  tbl
 }
 
 # widen_ard() as the plan calls it.  A plan with plan_empty() whose filter
@@ -4886,6 +4902,9 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
 .plan_total_rows <- function(plan, d) {
   tt <- .plan_total_spec(plan)
   if (is.null(tt) || !is.data.frame(d)) return(d)
+  # no row to total, with plan_empty(): the Total column is a level of
+  # plan_levels() (#1179), the table is its headers and the empty text
+  if (!nrow(d) && length(.plan_resolve(plan, "empty"))) return(d)
   cols <- as.character(unlist(plan$roles$cols, use.names = FALSE))
   if (!length(cols)) {
     .ard_stop("plan_total(): a Total column is read for a column key; this table has no cols.")
