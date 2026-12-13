@@ -593,7 +593,7 @@ For a plain data.frame (no metadata), set them on `rtf_tables()` with `titles =`
 gt, gtsummary, rtables/tern, flextable and huxtable all carry real spanning
 (multi-row) header metadata, which `as_rtftables()` reads directly. A **plain
 data.frame** has none: the only place the nesting can live is the column *names*.
-A common producer is `ydisctools::pivot_stats_wider()`, which spreads grouping
+Some table tools spread grouping
 columns into headers joined by `____`:
 
 ```
@@ -608,12 +608,12 @@ leaf columns, and the id columns (`group1`, `group2`, `label`) keep their name o
 the leaf row:
 
 ```{r header-sep, eval = FALSE}
-# `df` produced by ydisctools::pivot_stats_wider(); names use the "____" sep.
+# `df` with delimited column names; names use the "____" sep.
 as_rtftables(df)            # 2-row header reconstructed by default
 ```
 
 `header_sep` controls the delimiter(s). Its default recognizes **both**
-`"____"` (ydisctools) and `"___tlang_delim___"` (the delimiter tfrmt puts in its
+`"____"` (used by some table tools) and `"___tlang_delim___"` (the delimiter tfrmt puts in its
 flattened column names), so a data.frame from either tool just works. Pass your
 own separator(s) to override, or `NULL` to keep the plain one-row header:
 

@@ -1,5 +1,5 @@
 # Reconstructing spanning column headers from delimited data.frame names
-# (ydisctools "____" and tfrmt "___tlang_delim___"); see as_rtftables(header_sep=).
+# ("____" and tfrmt "___tlang_delim___"); see as_rtftables(header_sep=).
 
 ydisc_df <- function() {
   data.frame(
