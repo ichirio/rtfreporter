@@ -789,7 +789,7 @@
 #'       separator (e.g. id columns such as `label`) keep their name on the
 #'       bottom (leaf) row with blank cells above.}
 #'     \item{Default}{Recognizes **both** built-in delimiters: `"____"`
-#'       (from `ydisctools::pivot_stats_wider()`) and `"___tlang_delim___"`
+#'       (used by some table tools) and `"___tlang_delim___"`
 #'       (tfrmt's column delimiter).}
 #'     \item{Your own}{Pass your own separator(s), a character vector, to
 #'       override, or `NULL` (or `character(0)`) to disable (use the plain
@@ -1273,7 +1273,7 @@ as_rtftables.default <- function(x,
     # Header from the column display names: a column's `label` attribute
     # (read_meta "labels" token, on by default) wins over its name, and the
     # resulting names feed the spanning-header reconstruction of delimited
-    # names (e.g. ydisctools "cohort1____trt1" or tfrmt
+    # names (e.g. "cohort1____trt1" or tfrmt
     # "cohort1___tlang_delim___trt1").  An explicit user `col_header`
     # (via ...) always wins, so skip then.
     if (is.null(kw$col_header) && is.null(user_args$col_header)) {

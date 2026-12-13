@@ -1,0 +1,8 @@
+# Patterns that must not appear anywhere in the package source tree
+# (R/, man/, vignettes/, inst/, tests/).  One extended regex per line;
+# lines starting with # and blank lines are ignored.  Checked by
+# test-deny-words.R.  Real compound codes, company names and the names of
+# in-house tools do not belong in user-facing text, examples or tests.
+TAK-[0-9]
+ydisctools
+Novartis

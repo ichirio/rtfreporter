@@ -594,7 +594,7 @@ ancestor path are merged into one spanning cell.  Columns with no
 separator (e.g. id columns such as \code{label}) keep their name on the
 bottom (leaf) row with blank cells above.}
 \item{Default}{Recognizes \strong{both} built-in delimiters: \code{"____"}
-(from \code{ydisctools::pivot_stats_wider()}) and \code{"___tlang_delim___"}
+(used by some table tools) and \code{"___tlang_delim___"}
 (tfrmt's column delimiter).}
 \item{Your own}{Pass your own separator(s), a character vector, to
 override, or \code{NULL} (or \code{character(0)}) to disable (use the plain

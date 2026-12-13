@@ -1,7 +1,7 @@
 # set_col_header(values = ): {tokens} filled per page from a keyed table (#449)
 
 .vt_pages <- function(periods = c("Per 1", "Per 2"), pages = c("1", "2")) {
-  arms <- c("Placebo", "TAK-003")
+  arms <- c("Placebo", "Drug X")
   days <- paste("Day", 1:2)
   d <- do.call(rbind, lapply(periods, function(per)
     do.call(rbind, lapply(pages, function(pg) {
@@ -19,7 +19,7 @@
   rtf_col_header(
     list(col_cell(1L, ""),
          col_cell(c(2L, 3L), "Placebo\n(N={n_pbo})"),
-         col_cell(c(4L, 5L), "TAK-003\n(N={n_trt})")),
+         col_cell(c(4L, 5L), "Drug X\n(N={n_trt})")),
     c("Sev", rep(paste("Day", 1:2), 2L)))
 }
 
@@ -36,8 +36,8 @@ test_that("each page takes the row its own group key names", {
   pg <- set_col_header(.vt_pages(), .vt_hdr(), values = .vt_vals())
   expect_identical(.span(pg[[1L]])$label, "Placebo\n(N=120)")   # Per 1
   expect_identical(.span(pg[[3L]])$label, "Placebo\n(N=118)")   # Per 2
-  expect_identical(.span(pg[[1L]], 3L)$label, "TAK-003\n(N=115)")
-  expect_identical(.span(pg[[3L]], 3L)$label, "TAK-003\n(N=112)")
+  expect_identical(.span(pg[[1L]], 3L)$label, "Drug X\n(N=115)")
+  expect_identical(.span(pg[[3L]], 3L)$label, "Drug X\n(N=112)")
 })
 
 test_that("pages of one group share its row", {
@@ -158,7 +158,7 @@ test_that("header_map() shows one row per header cell, with the keys", {
                     "from", "to", "text") %in% names(hm)))
   spans <- hm[hm$row == 1L & nzchar(hm$text), ]
   expect_identical(spans$text[spans$page == 1L],
-                   c("Placebo\n(N=120)", "TAK-003\n(N=115)"))
+                   c("Placebo\n(N=120)", "Drug X\n(N=115)"))
   expect_identical(unique(spans$group[spans$page == 3L]), "Per 2")
   expect_identical(spans$from[spans$page == 1L], c(2L, 4L))
 })

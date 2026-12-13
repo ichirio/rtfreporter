@@ -21,7 +21,7 @@ test_that("missing and empty values are skipped, never doubled", {
 })
 
 test_that("blanks around a value are stripped", {
-  # SAS CATX strips them, and so does listing_col(); ydisctools::catx() keeps
+  # SAS CATX strips them, and so does listing_col(); some other catx() implementations keep
   # them, which is the one deliberate difference.
   expect_identical(catx("/", "  GRADE 3  ", " Y "), "GRADE 3/Y")
   # a value that is nothing but blanks counts as empty
