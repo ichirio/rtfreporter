@@ -34,6 +34,24 @@ test_that("an ARD with every row filtered out stops with a classed condition", {
   expect_error(widen_ard(ae, cols = "ARM", cells = list(categorical = "{n}"),
                          filter = list(conds = list(quote(n >= 5)), any = TRUE, parents = "keep")),
                class = "rtfreporter_all_rows_filtered")
+  cnd <- tryCatch(
+    widen_ard(ae, cols = "ARM", cells = list(categorical = "{n}"),
+              filter = list(conds = list(quote(n >= 5)), any = TRUE, parents = "keep")),
+    condition = identity)
+  expect_identical(class(cnd), c("rtfreporter_all_rows_filtered", "simpleError",
+                                 "error", "condition"))
+})
+
+test_that("list input with page_by or a custom split drops first_rows, as 0.9.0 did", {
+  d1 <- data.frame(g = rep(c("a", "b"), each = 4), v = 1:8)
+  d2 <- d1
+  d2$v <- d2$v * 2L
+  expect_error(as_rtftables(d1, page_by = "g", first_rows = 3), "first_rows")
+  ref <- as_rtftables(list(d1, d2), page_by = "g")
+  expect_identical(as_rtftables(list(d1, d2), page_by = "g", first_rows = 3), ref)
+  sp <- function(x, ...) list(x)
+  expect_identical(as_rtftables(list(d1, d2), split = sp, first_rows = 3),
+                   as_rtftables(list(d1, d2), split = sp))
 })
 
 test_that("list input gives first_rows to the first element only", {
