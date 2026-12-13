@@ -21,15 +21,14 @@ test_that("no deny-listed pattern appears in the source tree", {
                       all.files = TRUE)
   files <- files[!dir.exists(files)]
   files <- files[normalizePath(files) != normalizePath(deny_file)]
-  # text files only; skip binary fixtures
-  files <- files[!grepl("\\.(rds|rda|rdata|png|jpe?g|gif|pdf|docx?|xlsx?|sas7bdat|xpt|zip|gz|rtf)$",
-                        files, ignore.case = TRUE)]
-
   hits <- character()
   for (f in files) {
+    # skip true binaries (a NUL byte in the first bytes), never by extension
+    bytes <- readBin(f, "raw", n = min(8192L, file.size(f)))
+    if (any(bytes == as.raw(0L))) next
     lines <- suppressWarnings(readLines(f, warn = FALSE, encoding = "UTF-8"))
     for (p in pats) {
-      i <- which(grepl(p, lines, perl = TRUE, useBytes = TRUE))
+      i <- which(grepl(p, lines, perl = TRUE, useBytes = TRUE, ignore.case = TRUE))
       if (length(i)) {
         hits <- c(hits, sprintf("%s:%d  [%s]", sub(paste0("^", root, "/"), "", f), i, p))
       }
