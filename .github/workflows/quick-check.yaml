@@ -1,8 +1,10 @@
-# A pull request into next: one quick job -- the package installed and its
-# tests run, on ubuntu with R release; no --as-cran, no other platforms,
-# no pkgdown -- so that next does not queue behind the full matrix.
-# The full R-CMD-check (6 environments) runs on the pull request that takes
-# next into main.
+# A pull request into next: one light job -- the package installed and the
+# representative tests run (.github/smoke-tests.csv: one or two files per
+# feature), on ubuntu with R release; no --as-cran, no other platforms, no
+# pkgdown (the user, 2026-12-06: the light CI).  The full suite runs nightly
+# on next (nightly.yaml); a red nightly run is fixed before the next pull
+# request.  The full R-CMD-check (6 environments) runs on the pull request
+# that takes next into main.
 # The tests run only once the pull request is ready to merge: when it gets
 # the automerge label, and on each push after that (the user, 2026-11-22: the
 # regression tests once before the merge; a push before it tests only the
@@ -30,7 +32,9 @@ jobs:
       group: quick-check-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    name: tests (ubuntu-latest, R release)
+    # (its name starts with "tests": the automerge script waits for every
+    # tests* check)
+    name: tests (smoke, ubuntu-latest, R release)
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -53,11 +57,39 @@ jobs:
       - name: Install the package
         run: R CMD INSTALL --no-docs --no-multiarch .
 
-      - name: Tests
+      - name: Tests (the representative files)
         shell: Rscript {0}
         run: |
+          testthat::set_max_fails(Inf)
           pkg <- read.dcf("DESCRIPTION", fields = "Package")[1L, 1L]
+          sm <- utils::read.csv(".github/smoke-tests.csv", comment.char = "#",
+                                colClasses = "character")
+          gone <- sm$file[!file.exists(file.path("tests", "testthat", sm$file))]
+          if (length(gone)) {
+            stop("In .github/smoke-tests.csv but not in tests/testthat: ",
+                 paste(gone, collapse = ", "))
+          }
+          stems <- sub("[.]R$", "", sub("^test-", "", sm$file))
+          stopifnot(length(stems) > 0L, !anyDuplicated(stems),
+                    all(grepl("^[A-Za-z0-9_.-]+$", stems)))
+          cat(length(stems), "files:", stems, fill = TRUE)
           library(pkg, character.only = TRUE)
-          testthat::test_dir("tests/testthat", package = pkg, load_package = "installed",
-                             reporter = testthat::ProgressReporter$new(show_praise = FALSE),
-                             stop_on_failure = TRUE)
+          res <- testthat::test_dir("tests/testthat", package = pkg, load_package = "installed",
+                                    filter = paste0("^(", paste(gsub(".", "[.]", stems, fixed = TRUE),
+                                                                collapse = "|"), ")$"),
+                                    reporter = testthat::ProgressReporter$new(show_praise = FALSE),
+                                    stop_on_failure = FALSE)
+          d <- as.data.frame(res)
+          out <- c(sprintf("## Tests (smoke), R %s", getRversion()),
+                   sprintf("%d of %d files, %d tests, %d expectations; %d failed, %d errors, %d skipped",
+                           length(unique(d$file)), length(stems), nrow(d), sum(d$nb),
+                           sum(d$failed), sum(d$error), sum(d$skipped)),
+                   "", "Errors and failures:",
+                   unique(d$file[d$error | d$failed > 0L]))
+          cat(out, sep = "\n")
+          cat(out, file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
+          if (length(unique(d$file)) < length(stems)) {
+            message("Files that reported nothing: ",
+                    paste(setdiff(sm$file, unique(d$file)), collapse = ", "))
+          }
+          if (sum(d$failed) > 0L || any(d$error)) quit(status = 1L)
