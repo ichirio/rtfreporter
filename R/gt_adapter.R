@@ -279,7 +279,8 @@
 
 # gt's footnote marks for one gt_tbl: list(label = marks by column var,
 # spanner = by spanner id, stubhead / title / subtitle = mark or NULL,
-# group = by row-group id, lines = the footnote
+# group = by row-group id, body = a data.frame(row, var, mark) of the marks
+# on body and stub cells (render row, column var), lines = the footnote
 # lines, each "^{mark} text" or the bare text of a note with no location, in
 # the order gt prints them).  NULL when the table has no footnotes.
 .gt_footnote_marks <- function(gt_obj) {
@@ -408,12 +409,22 @@
   lines <- ifelse(is.na(mark[rows]), text[rows],
                   paste0(.gt_mark_spec(mark[rows], ftr), " ", text[rows]))
 
+  # marks on body / stub cells, by render row and column var (a stub note
+  # with no column goes on the last stub column, gt's primary stub)
+  cells <- placed[loc[placed] %in% c("data", "stub") & !is.na(rownum[placed])]
+  cvar <- col[cells]
+  cvar[is.na(cvar) | !cvar %in% c(default_vars, stub_vars)] <-
+    if (length(stub_vars)) stub_vars[length(stub_vars)] else NA_character_
+  body <- data.frame(row = as.integer(rownum[cells]), var = cvar,
+                     mark = mark[cells], stringsAsFactors = FALSE)
+
   list(label    = joined("columns_columns", col),
        spanner  = joined("columns_groups", grp),
        stubhead = one("stubhead"),
        title    = one("title"),
        subtitle = one("subtitle"),
        group    = joined("row_groups", grp),
+       body     = body[!is.na(body$var), , drop = FALSE],
        lines    = unname(lines))
 }
 
@@ -931,6 +942,13 @@
   # ---- footnote marks on the labels and lines (gt's numbering) ----------
   fmarks <- if ("footnote_marks" %in% tokens) .gt_footnote_marks(gt_obj)
 
+  # A table with several stub columns has its body read from `_data`, with
+  # no footnote marks in it: they are put on its stub and body cells here.
+  if (sum(as.character(boxh$type) == "stub", na.rm = TRUE) > 1L) {
+    out$data <- .gt_put_cell_marks(out$data, fmarks$body, body_vars, boxh,
+                                   .gt_option(gt_obj, "footnotes_spec_ref", "^i"))
+  }
+
   # ---- col_header (labels) ---------------------------------------------
   if ("col_header" %in% tokens && !is.null(boxh)) {
     # A stub column is headed by the stubhead, never by its column label
@@ -1128,11 +1146,139 @@
     if (length(fn)) out$footnotes_block <- fn
   }
 
+  # ---- summary_rows() / grand_summary_rows() ----------------------------
+  summ <- .gt_summary_rows(gt_obj, names(df))
+  if (length(summ)) {
+    ins <- .gt_insert_summary_rows(out, group_of_row, summ)
+    out <- ins$out
+    group_of_row <- ins$group_of_row
+  }
+
   if (!is.null(group_of_row)) {
     out <- .gt_interleave_groups(out, group_of_row,
                                  group_marks = fmarks$group)
   }
   out
+}
+
+# gt's footnote marks `body` (from .gt_footnote_marks()) on the cells of
+# `data` (columns `body_vars`, the first stub "::rowname::"): a cell's marks
+# sorted and joined by ",", before the value in a right-aligned column
+# ("^{4} 1"), after it elsewhere ("a^{3}") -- where gt prints them.
+.gt_put_cell_marks <- function(data, body, body_vars, boxh, spec) {
+  if (is.null(body) || !nrow(body)) return(data)
+  vars <- as.character(boxh$var)
+  type <- as.character(boxh$type)
+  first_stub <- vars[type == "stub"][1L]
+  keys <- unique(body[c("row", "var")])
+  for (i in seq_len(nrow(keys))) {
+    r <- keys$row[i]
+    v <- keys$var[i]
+    j <- match(if (identical(v, first_stub)) "::rowname::" else v, body_vars)
+    if (is.na(j) || r < 1L || r > nrow(data)) next
+    m <- .gt_mark_spec(paste(sort(body$mark[body$row == r & body$var == v]),
+                             collapse = ","), spec)
+    k <- match(v, vars)
+    right <- !type[k] %in% "stub" && "column_align" %in% names(boxh) &&
+      identical(as.character(boxh$column_align[[k]]), "right")
+    data[[j]][r] <- if (right) paste0(m, " ", data[[j]][r])
+                    else paste0(data[[j]][r], m)
+  }
+  data
+}
+
+# The summary_rows() / grand_summary_rows() rows as gt prints them, read
+# from gt's own HTML (extract_body() leaves them out): a list of blocks,
+# each list(after = the number of body rows above it, kind = "group" /
+# "grand", top = TRUE when it is at the top of its group, data = its rows
+# as a data.frame with the names `nms`, marks as ^{N}).  list() when the
+# table has none.
+.gt_summary_rows <- function(gt_obj, nms) {
+  if (!length(gt_obj[["_summary"]])) return(list())
+  html <- as.character(gt::as_raw_html(gt_obj, inline_css = FALSE))
+  tb <- regmatches(html, regexpr("(?s)<tbody.*</tbody>", html, perl = TRUE))
+  if (!length(tb)) return(list())
+  trs <- regmatches(tb, gregexpr("(?s)<tr[^>]*>.*?</tr>", tb, perl = TRUE))[[1L]]
+  n <- length(nms)
+  blocks <- list()
+  seen <- 0L
+  last <- "data"
+  for (tr in trs) {
+    if (grepl("gt_group_heading", tr, fixed = TRUE)) {
+      last <- "heading"
+      next
+    }
+    kind <- if (grepl("gt_grand_summary_row", tr, fixed = TRUE)) "grand"
+            else if (grepl("gt_summary_row", tr, fixed = TRUE)) "group"
+    if (is.null(kind)) {
+      seen <- seen + 1L
+      last <- "data"
+      next
+    }
+    cells <- regmatches(tr, gregexpr("(?s)<t[hd][^>]*>.*?</t[hd]>", tr,
+                                     perl = TRUE))[[1L]]
+    cells <- sub("(?s)</t[hd]>$", "", sub("(?s)^<t[hd][^>]*>", "", cells,
+                                         perl = TRUE), perl = TRUE)
+    # the label first; the values fill the last columns (a label spanning
+    # several stub columns leaves the ones between empty)
+    row <- rep("", n)
+    if (length(cells) > n) cells <- cells[seq_len(n) + length(cells) - n]
+    if (length(cells)) {
+      row[1L] <- cells[1L]
+      if (length(cells) > 1L) {
+        row[seq(n - length(cells) + 2L, n)] <- cells[-1L]
+      }
+    }
+    row <- as.data.frame(as.list(row), stringsAsFactors = FALSE)
+    names(row) <- nms
+    b <- length(blocks)
+    if (b && last == "summary" && blocks[[b]]$kind == kind) {
+      blocks[[b]]$data <- rbind(blocks[[b]]$data, row)
+    } else {
+      blocks[[b + 1L]] <- list(after = seen, kind = kind,
+                               top = last == "heading", data = row)
+    }
+    last <- "summary"
+  }
+  lapply(blocks, function(bl) {
+    bl$data <- .strip_html_from_df(.convert_footnote_marks(bl$data))
+    bl
+  })
+}
+
+# Put the summary blocks (.gt_summary_rows()) into the body where gt prints
+# them.  A group's summary rows join its group (so the group heading stays
+# above them); grand summary rows belong to no group.  Per-row cell styles
+# move with their rows.
+.gt_insert_summary_rows <- function(out, group_of_row, blocks) {
+  df <- out$data
+  n  <- nrow(df)
+  idx <- seq_len(n)
+  grp <- group_of_row
+  cs  <- out$cell_styles
+  new_rows <- list()
+  pos <- c()
+  for (b in blocks) {
+    k <- b$after
+    pos <- c(pos, rep(k + 0.5, nrow(b$data)))
+    new_rows[[length(new_rows) + 1L]] <- b$data
+    if (!is.null(grp)) {
+      g <- if (b$kind == "grand") NA_character_
+           else if (b$top && k < n) grp[k + 1L]
+           else if (k >= 1L) grp[k] else NA_character_
+      grp <- c(grp, rep(g, nrow(b$data)))
+    }
+  }
+  extra <- do.call(rbind, new_rows)
+  ord <- order(c(idx, pos), c(idx, seq_along(pos) + n))
+  all <- rbind(df, extra)[ord, , drop = FALSE]
+  rownames(all) <- NULL
+  out$data <- all
+  if (!is.null(cs)) {
+    cs <- c(cs, vector("list", nrow(extra)))
+    out$cell_styles <- cs[ord]
+  }
+  list(out = out, group_of_row = if (!is.null(grp)) grp[ord])
 }
 
 # The row groups as gt prints them: a heading row -- the group's label in
