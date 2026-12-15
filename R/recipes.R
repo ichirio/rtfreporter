@@ -28,7 +28,7 @@
 #'   `split` / `max_rows`         \tab yes \tab yes \tab yes \tab -- \cr
 #'   `page_by` (a page per value) \tab -- \tab -- \tab -- \tab yes \cr
 #'   `drop_cols` (hidden carrier) \tab -- \tab -- \tab -- \tab yes \cr
-#'   `cell_format` (n, % aligned) \tab -- \tab yes \tab -- \tab -- \cr
+#'   `cell_format` (digit aligned) \tab -- \tab yes \tab -- \tab yes \cr
 #'   `set_col_header()` (N=xx)    \tab -- \tab yes \tab -- \tab yes \cr
 #'   `set_decimal_split()`        \tab -- \tab -- \tab yes \tab -- \cr
 #'   `paginate_cols()` (too wide) \tab -- \tab -- \tab yes \tab -- \cr
@@ -68,7 +68,9 @@
 #' "carrier" idiom.  Name it in `page_by` **and** in `drop_cols`: the first
 #' gives each parameter its own page, the second keeps it off the table.  The
 #' page header writes the parameter's name with `{PARAM}`, the page's value
-#' of that column.
+#' of that column.  Each arm's `N=xx` heads a "Worst Post-baseline" row over
+#' its Low / Normal / High, and `cell_format` puts `"right_align"` on the six
+#' count columns, which lines the counts up by digit.
 #'
 #' @name rtfreporter-recipes
 #' @seealso [as_rtftables()] for the conversion, [rtf_tables()] for placement,
@@ -191,12 +193,17 @@
 #' big_n <- c(A = 60L, B = 58L)                   # each parameter's 3 x 3 sums to N
 #'
 #' lb_pages <- as_rtftables(lb,
-#'                          page_by   = "PARAM",   # a page per parameter ...
-#'                          drop_cols = "PARAM",   # ... but never print it
-#'                          border    = "tfl") |>
-#'   set_col_header(
+#'                          page_by     = "PARAM",   # a page per parameter ...
+#'                          drop_cols   = "PARAM",   # ... but never print it
+#'                          # PARAM and Baseline as they are, the counts by digit
+#'                          cell_format = c(list(NULL, NULL),
+#'                                          rep(list("right_align"), 6)),
+#'                          border      = "tfl") |>
+#'   set_col_header(                               # rows top first
 #'     list(col_cell(c("A_Low", "A_High"), sprintf("Drug A\nN=%d", big_n[["A"]])),
 #'          col_cell(c("B_Low", "B_High"), sprintf("Drug B\nN=%d", big_n[["B"]]))),
+#'     list(col_cell(c("A_Low", "A_High"), "Worst Post-baseline"),
+#'          col_cell(c("B_Low", "B_High"), "Worst Post-baseline")),
 #'     c("Baseline", rep(c("Low", "Normal", "High"), 2)))
 #'
 #' lb_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>

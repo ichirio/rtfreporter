@@ -75,26 +75,29 @@ whole thing, source data to `.rtf`.
 
 ## The source data
 
-A small ADSL, one row per subject, shaped like a baseline-characteristics
-listing. Note the values that are longer than the column they will print in,
+A small ADSL, one row per subject, shaped like a listing of baseline disease
+characteristics and prior therapy (the values are invented). Note the values that are longer than the column they will print in,
 and the missing ones:
 
 ```{r data, fold = "closed"}
 adsl <- data.frame(
   USUBJID  = c("PILOT-204-1015", "PILOT-204-1023", "PILOT-205-100028",
                "PILOT-206-1034", "PILOT-206-1045"),
-  DCDECOD  = c("COMPLETED", "COMPLETED", "DISCONTINUED",
-               "ONGOING", "COMPLETED"),
-  AELOC    = c("UPPER", NA, "LOWER", "UPPER", NA),
-  AEDECOD  = c("HYPERGLYCAEMIA", "UPPER RESPIRATORY TRACT INFECTION",
-               "SKIN ULCER", "INJECTION SITE REACTION", "HYPERGLYCAEMIA"),
-  AETOXGR  = c("3", "4", "3", "4", "2"),
-  AESEV    = c("GRADE 3", "GRADE 2", "GRADE 3", "GRADE 1", NA),
-  AESER    = c("Y", "N", "Y", "N", "Y"),
-  AEACN    = c("DOSE REDUCED", "DOSE NOT CHANGED", "DRUG INTERRUPTED",
-               "DRUG WITHDRAWN", "DOSE REDUCED"),
-  AEACNOTH = c("DOSE NOT CHANGED", "DRUG WITHDRAWN", "DOSE NOT CHANGED",
-               NA, "DOSE NOT CHANGED"),
+  PRIMDIAG = c("NON-SMALL CELL LUNG CANCER", "NON-SMALL CELL LUNG CANCER",
+               "SMALL CELL LUNG CANCER", "NON-SMALL CELL LUNG CANCER",
+               "SMALL CELL LUNG CANCER"),
+  TUMLOC   = c("UPPER LOBE", NA, "LOWER LOBE", "UPPER LOBE", NA),
+  HISTTYP  = c("ADENOCARCINOMA", "SQUAMOUS CELL CARCINOMA",
+               "SMALL CELL CARCINOMA", "ADENOCARCINOMA",
+               "SMALL CELL CARCINOMA"),
+  STAGEDX  = c("IIIA", "IV", "IIIB", "IV", "IV"),
+  HISTGR   = c("GRADE 2", "GRADE 3", "NOT ASSESSED", "GRADE 1",
+               "NOT ASSESSED"),
+  PRIORRT  = c("Y", "N", "Y", "N", "Y"),
+  BRESP1L  = c("PARTIAL RESPONSE", "PROGRESSIVE DISEASE", "COMPLETE RESPONSE",
+               "STABLE DISEASE", "PARTIAL RESPONSE"),
+  BRESPLL  = c("STABLE DISEASE", "PROGRESSIVE DISEASE", "PARTIAL RESPONSE",
+               "PROGRESSIVE DISEASE", "PROGRESSIVE DISEASE"),
   ECOGBL   = c("0", "1", "1", "0", "2"),
   stringsAsFactors = FALSE
 )
@@ -107,22 +110,22 @@ str(adsl)
 built from, how wide it may be before its text wraps, and what its header says.
 
 ```{r listing-col}
-listing_col(c("DCDECOD", "AELOC", "AEDECOD"), width = 22,
-            label = "Disposition/\nLocation/\nPreferred Term")
+listing_col(c("PRIMDIAG", "TUMLOC", "HISTTYP"), width = 22,
+            label = "Primary Diagnosis/\nTumour Location/\nHistology")
 ```
 
 Four things are worth reading twice.
 
 **`vars` may name several columns.** Their values are joined with the
 listing's separator (`/` by default), and **missing and empty values are
-skipped** -- a subject with no `AELOC` prints `COMPLETED/UPPER RES...`, not
-`COMPLETED//UPPER RES...`.
+skipped** -- a subject with no `TUMLOC` prints `NON-SMALL CELL.../SQUAMOUS...`,
+not `NON-SMALL CELL...//SQUAMOUS...`.
 
 That join is `catx()`, which the package exports for the columns you build
 yourself -- so a listing needs nothing outside rtfreporter:
 
 ```{r catx}
-catx("/", "COMPLETED", NA, "HYPERGLYCAEMIA")
+catx("/", "NON-SMALL CELL LUNG CANCER", NA, "SQUAMOUS CELL CARCINOMA")
 ```
 
 **`width` is a number of characters, not a rendered width.** It decides where
@@ -130,8 +133,8 @@ the text breaks onto another physical row, and therefore how tall the subject's
 block is. What the column *measures* in the table is `rel_width`, which
 defaults to `width`.
 
-**The output column takes the first variable's name** -- `DCDECOD` above --
-which is why the reshaped data below has a `DCDECOD` column holding the joined
+**The output column takes the first variable's name** -- `PRIMDIAG` above --
+which is why the reshaped data below has a `PRIMDIAG` column holding the joined
 text. It is an internal name, not a header; pass `name = "COL01"` if you
 would rather read the columns positionally.
 
@@ -158,12 +161,12 @@ settings that apply to all of them:
 ```{r listing-spec}
 spec <- listing_spec(list(
   listing_col("USUBJID", width = 15, label = "Unique\nSubject ID"),
-  listing_col(c("DCDECOD", "AELOC", "AEDECOD"), width = 22,
-              label = "Disposition/\nLocation/\nPreferred Term"),
-  listing_col("AETOXGR", label = "Grade at\nInitial\nDiagnosis"),
-  listing_col(c("AESEV", "AESER"), width = 18,
+  listing_col(c("PRIMDIAG", "TUMLOC", "HISTTYP"), width = 22,
+              label = "Primary Diagnosis/\nTumour Location/\nHistology"),
+  listing_col("STAGEDX", label = "Stage at\nInitial\nDiagnosis"),
+  listing_col(c("HISTGR", "PRIORRT"), width = 18,
               label = "Histologic Grade/\nPrior Radiation\nTherapy"),
-  listing_col(c("AEACN", "AEACNOTH"), width = 20,
+  listing_col(c("BRESP1L", "BRESPLL"), width = 20,
               label = "Best Response to\nthe 1st Line/\nthe Last Line"),
   listing_col("ECOGBL", label = "ECOG\nPerformance\nat Baseline")
 ))
@@ -182,10 +185,10 @@ follows from the paper, the margins, the font and the data.
 ```{r fit-spec}
 bare <- listing_spec(list(
   listing_col("USUBJID", collapse_repeats = TRUE),
-  listing_col(c("DCDECOD", "AELOC", "AEDECOD")),
-  listing_col("AETOXGR"),
-  listing_col(c("AESEV", "AESER")),
-  listing_col(c("AEACN", "AEACNOTH")),
+  listing_col(c("PRIMDIAG", "TUMLOC", "HISTTYP")),
+  listing_col("STAGEDX"),
+  listing_col(c("HISTGR", "PRIORRT")),
+  listing_col(c("BRESP1L", "BRESPLL")),
   listing_col("ECOGBL")
 ))
 
@@ -215,8 +218,8 @@ and the rest fit around it:
 ```{r fit-fixed}
 pinned <- listing_spec(list(
   listing_col("USUBJID", width = 15),          # this one is a decision
-  listing_col(c("DCDECOD", "AELOC", "AEDECOD")),
-  listing_col("AETOXGR")
+  listing_col(c("PRIMDIAG", "TUMLOC", "HISTTYP")),
+  listing_col("STAGEDX")
 ))
 vapply(fit_listing_widths(adsl, pinned, total_width = 60)$cols,
        function(cl) cl$width, integer(1))
@@ -255,7 +258,7 @@ Read that against the source data:
   readable at all; a `/` inside one variable's value is data, and a value that
   fits the column stays on one line. Only a value that is *still* too long
   breaks again, after a `/` first and then at a word boundary --
-  `UPPER RESPIRATORY TRACT INFECTION` becomes two lines under a 22-character
+  `NON-SMALL CELL LUNG CANCER` becomes two lines under a 22-character
   column.
 * **Every column of one subject is padded to the tallest**, so the block stays
   aligned across columns, and **a blank row closes each block**.
@@ -349,7 +352,7 @@ Landscape, because a listing is wide; a title block, a footnote block, and the
 file:
 
 ```{r report}
-pages <- as_rtftables(adsl, listing = spec, max_rows = 8)
+pages <- as_rtftables(adsl, listing = spec, max_rows = 30)   # what fits A4 landscape at 8 pt
 
 doc <- rtf_document(
   page = list(orientation = "landscape", paper_size = "A4",
@@ -359,16 +362,17 @@ doc <- rtf_document(
 ) |>
   rtf_section(
     header = rtf_header(list(
-      c("Listing 16.2.4.2.1.2"),
-      c("Baseline Characteristics"),
+      c("Listing 16.2.4.2"),
+      c("Baseline Disease Characteristics and Prior Therapy"),
       c("<Safety Analysis Set>")
     )),
     footer = rtf_footer(list(
-      c(l = "ECOG: Eastern Cooperative Oncology Group")
+      c(l = "Best response: to the first and to the last line of prior systemic therapy."),
+      c(l = "ECOG: Eastern Cooperative Oncology Group.")
     ))) |>
   rtf_tables(pages)
 
-path <- file.path(tempdir(), "listing-16-2-4-2-1-2.rtf")
+path <- file.path(tempdir(), "listing-16-2-4-2.rtf")
 generate_rtfreport(doc, path, overwrite = TRUE)
 file.exists(path)
 ```
@@ -395,7 +399,7 @@ Any argument you pass explicitly overrides the template, the same relationship
 `rtftable(border = "tfl")` has with its preset:
 
 ```{r overrides}
-listing_spec(c("USUBJID", "AETOXGR"),
+listing_spec(c("USUBJID", "STAGEDX"),
              sep       = " | ",   # join with something else
              spacer    = FALSE,   # no gutter columns
              blank_row = FALSE)   # no blank row between records
@@ -425,7 +429,7 @@ cap_two <- function(text, width, sep, layout) {
   }
   out
 }
-cap_two("UPPER RESPIRATORY TRACT INFECTION", 12, "/", "stack")
+cap_two("NON-SMALL CELL LUNG CANCER", 12, "/", "stack")
 ```
 
 **Change the rule from inside.** When the break logic itself has to differ --
