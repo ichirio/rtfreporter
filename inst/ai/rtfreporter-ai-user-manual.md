@@ -330,7 +330,7 @@ Their arguments barely overlap — choose by the shape of the table, not by habi
 | `split` / `max_rows` | yes | yes | yes | – |
 | `page_by` (a page per value) | – | – | – | yes |
 | `drop_cols` (hidden carrier) | – | – | – | yes |
-| `cell_format` (digit aligned) | – | yes | – | yes |
+| `cell_format` (n, % aligned) | – | yes | – | yes |
 | `set_col_header()` (N=xx) | – | yes | – | yes |
 | `set_decimal_split()` | – | – | yes | – |
 | `paginate_cols()` (too wide) | – | – | yes | – |
@@ -400,37 +400,67 @@ pk_doc <- rtf_document(page = rtf_page(orientation = "landscape"))
 for (p in pk_pages) pk_doc <- rtf_tables(pk_doc, p)
 ```
 
-### 5d. LB shift — one parameter per page, named at its top
+### 5d. LB shift — n (%), one parameter per page, named at its top
 
-`lb` has a `PARAM` column, `Baseline` (Low / Normal / High, down) and one
-column per arm and post-baseline category (`A_Low`, `A_Normal`, `A_High`,
-`B_Low`, ...).
+`lb` is built from the counts: a `PARAM` column, `Baseline` (Low / Normal /
+High / Total, down) and one n (%) column per arm and worst post-baseline
+category plus a Total (`A_Low`, `A_Normal`, `A_High`, `A_Total`, `B_Low`, ...).
+The denominator is the subjects with a baseline and at least one
+post-baseline value, which can be fewer than N.
 
 ```r
+# Counts: baseline Low / Normal / High down, worst post-baseline Low / Normal
+# / High across, for the subjects with a baseline and at least one
+# post-baseline value of the parameter (fewer than N where some lack one).
+lb_counts <- list(
+  "Alanine Aminotransferase (U/L)" = list(
+    A = c(3, 2, 0,   1, 43, 3,   0, 2, 4),     # 58 of N=60
+    B = c(2, 1, 0,   2, 42, 2,   0, 3, 4)),    # 56 of N=58
+  "Aspartate Aminotransferase (U/L)" = list(
+    A = c(2, 3, 0,   0, 47, 2,   0, 1, 5),     # 60 of N=60
+    B = c(4, 0, 0,   1, 42, 3,   0, 2, 5)))    # 57 of N=58
 big_n <- c(A = 60L, B = 58L)
 
+# n (%) with a Total row and column; the denominator is the table's total
+shift_cells <- function(x) {
+  m <- matrix(x, 3, byrow = TRUE)
+  m <- cbind(m, rowSums(m))
+  m <- rbind(m, colSums(m))
+  ifelse(m == 0, "0", sprintf("%d (%.1f%%)", m, 100 * m / m[4, 4]))
+}
+cats <- c("Low", "Normal", "High", "Total")
+lb <- do.call(rbind, lapply(names(lb_counts), function(p) {
+  cells <- cbind(shift_cells(lb_counts[[p]]$A), shift_cells(lb_counts[[p]]$B))
+  colnames(cells) <- paste0(rep(c("A_", "B_"), each = 4), cats)
+  data.frame(PARAM = p, Baseline = cats, cells, stringsAsFactors = FALSE)
+}))
+
 lb_pages <- as_rtftables(lb,
-  page_by     = "PARAM",         # a page per parameter ...
-  drop_cols   = "PARAM",         # ... but never print it
-  # PARAM and Baseline as they are, the counts by digit
-  cell_format = c(list(NULL, NULL), rep(list("right_align"), 6)),
-  border      = "tfl") |>
-  set_col_header(                # rows top first
-    list(col_cell(c("A_Low", "A_High"), sprintf("Drug A\nN=%d", big_n[["A"]])),
-         col_cell(c("B_Low", "B_High"), sprintf("Drug B\nN=%d", big_n[["B"]]))),
+                         page_by     = "PARAM",   # a page per parameter ...
+                         drop_cols   = "PARAM",   # ... but never print it
+                         # PARAM and Baseline as they are; n (%) in columns
+                         cell_format = c(list(NULL, NULL),
+                                         rep(list("count_paren_bare"), 8)),
+                         border      = "tfl") |>
+  set_col_header(                               # rows top first
+    list(col_cell(c("A_Low", "A_Total"), sprintf("Drug A\nN=%d", big_n[["A"]])),
+         col_cell(c("B_Low", "B_Total"), sprintf("Drug B\nN=%d", big_n[["B"]]))),
     list(col_cell(c("A_Low", "A_High"), "Worst Post-baseline"),
          col_cell(c("B_Low", "B_High"), "Worst Post-baseline")),
-    c("Baseline", rep(c("Low", "Normal", "High"), 2)))
+    c("Baseline", cats, cats))
 
 lb_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>
   rtf_section(header = rtf_header(rows = list(
-    c(l = "Parameter: {PARAM}")))) |>   # the page's PARAM value
+    c(l = "Parameter: {PARAM}")))) |>          # the page's PARAM value
   rtf_tables(lb_pages,
     titles = list(c("Table 14.3.4.1",
                     "Shift from Baseline to Worst Post-baseline Category",
                     "<Safety Analysis Set>"))) |>
-  rtf_footnotes("Low / Normal / High: the site's reference range categories.",
-                border = rtf_border(top = TRUE))
+  rtf_footnotes(c(
+    "Low / Normal / High: the site's reference range categories.",
+    paste("Percentages use the subjects in the arm with a baseline and at",
+          "least one post-baseline value (the Total row's Total).")),
+    border = rtf_border(top = TRUE))
 ```
 
 ---
