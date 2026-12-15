@@ -81,8 +81,8 @@ and the missing ones:
 
 ```{r data, fold = "closed"}
 adsl <- data.frame(
-  USUBJID  = c("PILOT-204-1015", "PILOT-204-1023", "PILOT-205-100028",
-               "PILOT-206-1034", "PILOT-206-1045"),
+  USUBJID  = c("XYZ01-204-1015", "XYZ01-204-1023", "XYZ01-205-100028",
+               "XYZ01-206-1034", "XYZ01-206-1045"),
   PRIMDIAG = c("NON-SMALL CELL LUNG CANCER", "NON-SMALL CELL LUNG CANCER",
                "SMALL CELL LUNG CANCER", "NON-SMALL CELL LUNG CANCER",
                "SMALL CELL LUNG CANCER"),
@@ -249,7 +249,7 @@ body
 
 Read that against the source data:
 
-* **`USUBJID` wrapped.** `PILOT-205-100028` is 16 characters and the column
+* **`USUBJID` wrapped.** `XYZ01-205-100028` is 16 characters and the column
   takes 15, so it breaks after a hyphen -- `build_listing()` breaks at word
   boundaries (a space, a comma, a hyphen) and takes the break *after* the
   character, so the reader can see why the line ended.

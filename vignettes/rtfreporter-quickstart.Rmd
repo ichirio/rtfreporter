@@ -95,7 +95,7 @@ doc <- rtf_document() |>
   rtf_section(page = 1,
     header = rtf_header(rows = list(
       c(l = "Protocol: RTF-101",         r = "ACME Pharma"),
-      c(l = "Table 14.1.1 Demographics", r = "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}")
+      c(l = "Listing 16.2.4.1 Demographic Data", r = "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}")
     )),
     footer = rtf_footer(rows = list(
       c(l = "Source: DM domain.", r = "CONFIDENTIAL")
@@ -134,7 +134,7 @@ make_shift_df <- function(a_low, a_norm, a_high, b_low, b_norm, b_high) {
 lab_data <- list(
   list(label = "ALT (Alanine Aminotransferase)",
        df    = make_shift_df(c(4,0,0), c(1,13,1), c(0,2,3),
-                             c(3,0,0), c(1,14,0), c(0,1,4))),
+                             c(3,0,0), c(1,14,0), c(0,1,5))),
   list(label = "AST (Aspartate Aminotransferase)",
        df    = make_shift_df(c(5,0,0), c(0,11,2), c(0,1,5),
                              c(4,0,0), c(1,12,1), c(0,2,4))),
@@ -178,7 +178,7 @@ for (i in seq_along(lab_data)) {
   sec_header <- rtf_header(rows = list(
     c(l = "Protocol: LAB-001",                             r = "ACME Pharma"),
     c(l = "Study Title: Phase III Safety Lab Assessment",   r = "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"),
-    c(c = "Table 14.3.1  Laboratory Shift Table (Safety Population)"),
+    c(c = "Table 14.3.1  Shift from Baseline to Worst Post-baseline Category (Safety Population)"),
     c(l = item$label)
   ))
 
