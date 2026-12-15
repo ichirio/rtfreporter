@@ -70,15 +70,17 @@ test_that("a cells_stub(columns =) footnote on a two-stub gt is numbered by its 
   expect_identical(attr(t, "rtf_footnotes"), c("^{1} On id", "^{2} On g"))
 })
 
-test_that("a cells_stub(columns =) footnote mark shows on the two-stub cell", {
+test_that("FT-TB1160-1 [FR-TB639]: a cells_stub(columns =) footnote mark shows on the two-stub cell", {
   skip_on_cran()
-  skip("bug: two-stub gt (slots path) lists stub footnotes but never puts their marks on the stub cells")
   skip_if_not_installed("gt")
   df <- data.frame(g = c("A", "A", "B"), id = c("a", "b", "c"), x = c(1, 2, 3))
   g <- gt::gt(df, rowname_col = c("g", "id")) |>
-    gt::tab_footnote("On id", gt::cells_stub(rows = 2, columns = "id"))
+    gt::tab_footnote("On id", gt::cells_stub(rows = 2, columns = "id")) |>
+    gt::tab_footnote("On x", gt::cells_body(rows = 3, columns = x))
   t <- as_rtftable(g)
   expect_identical(t$data$id[2L], "b^{1}")
+  # a right-aligned body cell: the mark before the value, as gt prints it
+  expect_identical(t$data$x[3L], "^{2}\u00a03")
 })
 
 test_that("summary and grand-summary footnotes are numbered after the body", {
@@ -99,17 +101,20 @@ test_that("summary and grand-summary footnotes are numbered after the body", {
                    c("^{1} Sum note", "^{2} Grand note"))
 })
 
-test_that("summary_rows() rows are printed in the body", {
+test_that("FT-TB1160-2 [FR-TB640]: summary_rows() and grand_summary_rows() rows are printed in the body", {
   skip_on_cran()
-  skip("bug: as_rtftables() drops gt summary_rows()/grand_summary_rows() rows from the body silently")
   skip_if_not_installed("gt")
   df <- data.frame(id = c("a", "b", "c"), x = c(1, 2, 3),
                    grp = c("G1", "G1", "G2"))
+  # gt prints the label "Total" for `Total = ~sum(.)` ("sum" for "sum")
   g <- gt::gt(df, rowname_col = "id", groupname_col = "grp") |>
     gt::summary_rows(groups = gt::everything(), columns = x,
-                     fns = list(Total = "sum"))
+                     fns = list(Total = ~sum(.))) |>
+    gt::grand_summary_rows(columns = x, fns = list(All = ~sum(.)))
   t <- as_rtftables(g)[[1L]]
-  expect_true(any(t$data[[1L]] == "Total"))
+  # at the end of each group and of the table, as gt prints them
+  expect_identical(trimws(t$data[[1L]], whitespace = "[\\s\u00a0]"),
+                   c("G1", "a", "b", "Total", "G2", "c", "Total", "All"))
 })
 
 test_that("a footnote on a spanner whose columns are all hidden is left out", {

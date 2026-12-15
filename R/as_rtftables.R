@@ -1067,7 +1067,17 @@ as_rtftables.default <- function(x,
       # spec is forwarded -- passing both would trip its own guard.
       args <- mget(setdiff(names(formals()), c("x", "...")), inherits = FALSE)
       args["stub"] <- list(stub_spec_obj)
+      # `first_rows` is the row count of the FIRST page, so only the first
+      # element takes it; before #1178 a list ignored it, and the rest stay so.
+      args["first_rows"] <- list(if (i == 1L) first_rows)
       if ((lst_default || spec_default) && !split_given) args$split <- NULL
+      # A single table stops on `first_rows` with `page_by` or a custom
+      # `split` (paginate.R); a list ignored `first_rows` on 0.9.0, so in
+      # exactly that case it is dropped here and the call still runs.
+      if (!is.null(args$first_rows) &&
+          (!is.null(args$page_by) || is.function(args$split))) {
+        args["first_rows"] <- list(NULL)
+      }
       if ((lst_default || spec_default) && !group_by_given) {
         args$group_by <- NULL
       }

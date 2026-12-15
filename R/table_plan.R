@@ -4701,12 +4701,16 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   lv <- lv[!vapply(lv, is.null, NA)]
   if (!length(lv)) {
     return(.plan_widen_none_cmp(
-      data.frame(label = character(), stringsAsFactors = FALSE), s_args$compare))
+      data.frame(label = character(), stringsAsFactors = FALSE), s_args))
   }
-  n <- length(lv[[1L]])
+  # every combination of the keys' levels (the keys may have a different
+  # number each: a Total is one more level of one key)
+  grid <- expand.grid(lapply(lv, function(v) unname(as.character(v))),
+                      KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE)
+  n <- nrow(grid)
   d <- x[rep(NA_integer_, n), , drop = FALSE]
   rownames(d) <- NULL
-  for (k in names(lv)) d[[k]] <- unname(as.character(lv[[k]]))
+  for (k in names(lv)) d[[k]] <- grid[[k]]
   d$.label <- ""
   d$variable <- ""
   d$stat_name <- "n"
@@ -4719,19 +4723,53 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   a <- s_args
   a$filter <- NULL
   .plan_widen_none_cmp(do.call(widen_ard, c(list(x = d), a))[0L, , drop = FALSE],
-                       s_args$compare)
+                       s_args)
 }
 
-# plan_compare()'s columns on a table of no row: no comparison record names
-# them, so they are the spec's own names, first or last (#1179).
-.plan_widen_none_cmp <- function(tbl, spec) {
-  nm <- setdiff(names(spec$cols), names(tbl))
-  if (!length(nm)) return(tbl)
-  for (k in nm) tbl[[k]] <- character()
+# plan_compare()'s columns on a table of no row, named as widen_ard() names
+# them: the spec's names, or with `by` one comparison's value (and the spec's
+# name, with several) -- the values plan_levels() gives the `by` column, the
+# only place a table with no record can read them.  Without them no `by`
+# column is added.  First or last as widen_ard() puts them: after the row
+# keys and the label (#1179).
+.plan_widen_none_cmp <- function(tbl, s_args) {
+  spec <- s_args$compare
+  if (is.null(spec)) return(tbl)
+  nm <- names(spec$cols)
+  sep <- s_args$sep %||% "____"
+  new_cols <- if (is.null(spec$by)) nm else {
+    b <- .plan_compare_by_values(s_args$levels, spec$by)
+    unlist(lapply(b, function(v) if (length(nm) == 1L) v else
+      paste(v, nm, sep = sep)), use.names = FALSE)
+  }
+  if (!length(new_cols)) return(tbl)
+  clash <- intersect(new_cols, names(tbl))
+  if (length(clash)) {
+    .ard_stop(sprintf("plan_compare(): %s is a column of the table already.",
+                      paste(sQuote(clash), collapse = ", ")))
+  }
+  for (k in new_cols) tbl[[k]] <- character()
   if (identical(spec$position, "first")) {
-    tbl <- tbl[c(names(tbl)[1L], nm, setdiff(names(tbl)[-1L], nm))]
+    ids <- c(if (!is.null(s_args$rows)) {
+      r <- s_args$rows
+      v <- as.character(unlist(r, use.names = FALSE))
+      nm <- names(r)
+      # a row key without a name is the column it reads
+      if (is.null(nm)) v else ifelse(nzchar(nm), nm, v)
+    }, "label", names(s_args$label))
+    old <- setdiff(names(tbl), new_cols)
+    n_id <- 0L
+    while (n_id < length(old) && old[n_id + 1L] %in% ids) n_id <- n_id + 1L
+    tbl <- tbl[c(old[seq_len(n_id)], new_cols, old[seq_len(length(old) - n_id) + n_id])]
   }
   tbl
+}
+
+# The values of the `by` column of plan_compare(), from plan_levels() when the
+# data holds no record to read them from.
+.plan_compare_by_values <- function(levels, by) {
+  v <- levels[[by]]
+  if (is.null(v)) character(0) else as.character(v)
 }
 
 # widen_ard() as the plan calls it.  A plan with plan_empty() whose filter
@@ -7174,6 +7212,11 @@ plan_n_candidates <- function(.plan) {
   b <- if (is.data.frame(plan$data) && spec$by %in% names(plan$data))
     .ard_first_seen(as.character(plan$data[[spec$by]])) else character(0)
   b <- b[!is.na(b)]
+  # a table of no record: the values plan_levels() gives the column (#1179)
+  if (!length(b) && is.data.frame(plan$data) && !nrow(plan$data)) {
+    b <- .plan_compare_by_values(
+      .plan_merge(.plan_of(plan, "levels"), deep = "levels")$levels, spec$by)
+  }
   cand <- if (length(nm) == 1L) b else
     as.vector(outer(b, nm, paste, sep = .plan_sep(plan)))
   intersect(cand, names(tbl))

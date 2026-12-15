@@ -3154,9 +3154,10 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
 
   if (!length(pieces)) {
     # An ARD with no context left had every row filtered out; .plan_widen()
-    # catches that case by its class, not by the text of the message.
+    # catches that case by its class, not by the text of the message.  It
+    # stays a simpleError, as the plain stop() before it was.
     cls <- if (!length(.ard_first_seen(d$context))) "rtfreporter_all_rows_filtered"
-    stop(structure(class = c(cls, "error", "condition"),
+    stop(structure(class = c(cls, "simpleError", "error", "condition"),
                    list(message = .ard_no_cell_message(d, cells, stats),
                         call = NULL)))
   }
