@@ -4731,7 +4731,7 @@
 "FT-TB7405","FR-TB636","asserts","expect_identical(unname(formatters::mf_aligns(mf)[1L, 2L]), ""center"") | analyze() with rcell(align = ""right""): expect_identical(p[[1L]]$col_spec[[2L]]$align, ""right"") | the RTF: .t74_q(rtf, ""X"") ""c"", .t74_q(rtf, ""Y"") ""c""","yes"
 "FT-TB7406","FR-TB637","asserts","add_header_row() over numeric columns: ""Demo D"" ""r"" | align(i = 1, j = 2:3, align = ""center"", part = ""header""): ""c"" | align = ""left"": ""l"", the leaf ""age"" still ""r""","yes"
 "FT-TB7407","FR-TB638","asserts","expect_identical(as.character(huxtable::align(hx)[1, 2]), ""left"") | the RTF ""Demo H"" ""l"" (""age"" ""r"") | align(hx)[1, 2] <- ""center"": ""c"" | align(hx)[1, 2] <- ""."": ""r""","yes"
-"FT-TB1160-1","FR-TB639","asserts","two-stub gt, cells_stub(rows = 2, columns = ""id"") and cells_body(rows = 3, columns = x): expect_identical(t$data$id[2L], ""b^{1}"") | expect_identical(t$data$x[3L], ""^{2} 3"")","yes"
+"FT-TB1160-1","FR-TB639","asserts","two-stub gt, cells_stub(rows = 2, columns = ""id"") and cells_body(rows = 3, columns = x): expect_identical(t$data$id[2L], ""b^{1}"") | expect_identical(t$data$x[3L], ""^{2}\u00a03"")","yes"
 "FT-TB1160-2","FR-TB640","asserts","summary_rows(fns = list(Total = ~sum(.))) and grand_summary_rows(fns = list(All = ~sum(.))): expect_identical(trimws(t$data[[1L]], ...), c(""G1"", ""a"", ""b"", ""Total"", ""G2"", ""c"", ""Total"", ""All""))","yes"
 "FT-DC298","FR-DC362","part","expect_length(b, 1L) | expect_true(.bz_has(r[1L], ""l\\brdrs"")) | expect_true(.bz_has(r[1L], ""r\\brdrdot"")) | expect_true(.bz_has(r[2L], ""l\\brdrdot""))","yes"
 "FT-DC299","FR-DC362","part","expect_false(any(.bz_has(b[[1L]], ""b""))) | expect_true(all(.bz_has(b[[2L]], ""b"")))","yes"
