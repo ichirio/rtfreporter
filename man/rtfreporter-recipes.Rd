@@ -16,10 +16,13 @@ events table does not, and vice versa.
 \tabular{lllll}{
 \strong{Setting} \tab \strong{DM} \tab \strong{AE} \tab \strong{PK} \tab \strong{LB} \cr
 \code{stub} (hierarchy)           \tab -- \tab yes \tab yes \tab -- \cr
-\code{group_col} / \code{group_by}     \tab yes \tab yes \tab yes \tab yes \cr
-\code{blank_rows}                 \tab -- \tab yes \tab yes \tab yes \cr
+\code{group_col} / \code{group_by}     \tab yes \tab yes \tab yes \tab -- \cr
+\code{blank_rows}                 \tab -- \tab yes \tab yes \tab -- \cr
 \code{split} / \code{max_rows}         \tab yes \tab yes \tab yes \tab -- \cr
+\code{page_by} (a page per value) \tab -- \tab -- \tab -- \tab yes \cr
 \code{drop_cols} (hidden carrier) \tab -- \tab -- \tab -- \tab yes \cr
+\code{cell_format} (n, \% aligned) \tab -- \tab yes \tab -- \tab -- \cr
+\code{set_col_header()} (N=xx)    \tab -- \tab yes \tab -- \tab yes \cr
 \code{set_decimal_split()}        \tab -- \tab -- \tab yes \tab -- \cr
 \code{paginate_cols()} (too wide) \tab -- \tab -- \tab yes \tab -- \cr
 \verb{fmt_*()} before building    \tab -- \tab yes \tab yes \tab yes
@@ -43,7 +46,9 @@ statistics, which \code{split = "group_safe"} guarantees.
 A two-level hierarchy (system organ class / preferred term) folded into one
 indented stub column, with a blank line between organ classes.  Because the
 stub merges \code{SOC} and \code{PT}, group detection reads the \strong{indentation}
-(\code{group_by = "indent"}) rather than a column.
+(\code{group_by = "indent"}) rather than a column.  \code{cell_format = "count_paren_bare"} lines the counts and the percentages up in columns (a
+bare \code{"0"} on the count's digit), each arm's header carries its \code{N=xx}, and
+the footnote block's top border draws the rule under the table.
 }
 
 \section{PK -- concentrations}{
@@ -58,9 +63,12 @@ shape needs: \code{set_decimal_split()} to line the decimal points up, and
 \section{LB -- laboratory shift}{
 
 
-Grouped by a column that is never printed -- the "carrier" idiom.  Name it
-in \code{group_col} \strong{and} in \code{drop_cols}: the first makes it group the table,
-the second keeps it off the page.
+One parameter per page: baseline category down, post-baseline category
+across, by arm.  The parameter is a column that is never printed -- the
+"carrier" idiom.  Name it in \code{page_by} \strong{and} in \code{drop_cols}: the first
+gives each parameter its own page, the second keeps it off the table.  The
+page header writes the parameter's name with \code{{PARAM}}, the page's value
+of that column.
 }
 
 \examples{
@@ -105,20 +113,27 @@ ae <- data.frame(
   check.names = FALSE, stringsAsFactors = FALSE
 )
 
+big_n <- c(`Drug A` = 60L, `Drug B` = 58L)     # treated subjects per arm
+ae_hdr <- sprintf("\%s\nN=\%d\nn (\%\%)", names(big_n), big_n)
+names(ae_hdr) <- names(big_n)                  # a named patch: these columns
+
+ae_pages <- as_rtftables(ae,
+                 stub        = c("SOC", "PT"),  # the hierarchy DM does not have
+                 group_by    = "indent",        # groups are found by indentation
+                 blank_rows  = "between_groups",
+                 split       = "group_safe",
+                 max_rows    = 20,
+                 cell_format = "count_paren_bare",  # n and (\%) in columns
+                 border      = "tfl") |>
+  set_col_header(ae_hdr)                       # "Drug A" / "N=60" / "n (\%)"
+
 ae_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>
-  rtf_tables(
-    as_rtftables(ae,
-                 stub       = c("SOC", "PT"),   # the hierarchy DM does not have
-                 group_by   = "indent",         # groups are found by indentation
-                 blank_rows = "between_groups",
-                 split      = "group_safe",
-                 max_rows   = 20,
-                 border     = "tfl"),
+  rtf_tables(ae_pages,
     titles = list(c("Table 14.3.1",
                     "Adverse Events by System Organ Class and Preferred Term",
-                    "<Safety Analysis Set>")),
-    footnotes = list("Percentages use the number of treated subjects.")
-  )
+                    "<Safety Analysis Set>"))) |>
+  rtf_footnotes("Percentages use the number of treated subjects (N).",
+                border = rtf_border(top = TRUE))  # the rule under the table
 generate_rtfreport(ae_doc, f, overwrite = TRUE)
 
 # ==========================================================================
@@ -154,28 +169,41 @@ for (p in pk_pages) pk_doc <- rtf_tables(pk_doc, p)
 generate_rtfreport(pk_doc, f, overwrite = TRUE)
 
 # ==========================================================================
-# 4. LB -- laboratory shift, grouped by a column that is never printed.
+# 4. LB -- laboratory shift, one parameter per page, named at its top.
 # ==========================================================================
 lb <- data.frame(
-  PARAMCD  = c(rep("ALT", 3), rep("AST", 3)),   # carrier: groups, not printed
-  Baseline = rep(c("Normal", "Grade 1", "Grade 2"), 2),
-  Normal   = c("40", "5", "1", "38", "6", "2"),
-  `Grade 1`= c("8", "12", "3", "9", "11", "4"),
-  `Grade 2`= c("1", "4", "7", "2", "3", "6"),
-  check.names = FALSE, stringsAsFactors = FALSE
+  PARAM    = rep(c("Alanine Aminotransferase (U/L)",       # carrier: makes
+                   "Aspartate Aminotransferase (U/L)"),    # the pages, not
+                 each = 3),                                # printed
+  Baseline = rep(c("Low", "Normal", "High"), 2),
+  A_Low    = c("3", "1", "0",  "2", "0", "0"),     # Drug A, post-baseline
+  A_Normal = c("2", "45", "2", "3", "47", "1"),
+  A_High   = c("0", "3", "4",  "0", "2", "5"),
+  B_Low    = c("2", "2", "0",  "4", "1", "0"),     # Drug B, post-baseline
+  B_Normal = c("1", "44", "3", "0", "43", "2"),
+  B_High   = c("0", "2", "4",  "0", "3", "5"),
+  stringsAsFactors = FALSE
 )
+big_n <- c(A = 60L, B = 58L)                   # each parameter's 3 x 3 sums to N
+
+lb_pages <- as_rtftables(lb,
+                         page_by   = "PARAM",   # a page per parameter ...
+                         drop_cols = "PARAM",   # ... but never print it
+                         border    = "tfl") |>
+  set_col_header(
+    list(col_cell(c("A_Low", "A_High"), sprintf("Drug A\nN=\%d", big_n[["A"]])),
+         col_cell(c("B_Low", "B_High"), sprintf("Drug B\nN=\%d", big_n[["B"]]))),
+    c("Baseline", rep(c("Low", "Normal", "High"), 2)))
 
 lb_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>
-  rtf_tables(
-    as_rtftables(lb,
-                 group_col  = "PARAMCD",   # group by it ...
-                 drop_cols  = "PARAMCD",   # ... but never print it
-                 blank_rows = "between_groups",
-                 border     = "tfl"),
-    titles = list(c("Table 14.4.1",
-                    "Shift from Baseline in Laboratory Grade",
-                    "<Safety Analysis Set>"))
-  )
+  rtf_section(header = rtf_header(rows = list(
+    c(l = "Parameter: {PARAM}")))) |>          # the page's PARAM value
+  rtf_tables(lb_pages,
+    titles = list(c("Table 14.3.4.1",
+                    "Shift from Baseline to Worst Post-baseline Category",
+                    "<Safety Analysis Set>"))) |>
+  rtf_footnotes("Low / Normal / High: the site's reference range categories.",
+                border = rtf_border(top = TRUE))
 generate_rtfreport(lb_doc, f, overwrite = TRUE)
 
 unlink(f)
