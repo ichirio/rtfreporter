@@ -330,7 +330,7 @@ Their arguments barely overlap — choose by the shape of the table, not by habi
 | `split` / `max_rows` | yes | yes | yes | – |
 | `page_by` (a page per value) | – | – | – | yes |
 | `drop_cols` (hidden carrier) | – | – | – | yes |
-| `cell_format` (n, % aligned) | – | yes | – | – |
+| `cell_format` (digit aligned) | – | yes | – | yes |
 | `set_col_header()` (N=xx) | – | yes | – | yes |
 | `set_decimal_split()` | – | – | yes | – |
 | `paginate_cols()` (too wide) | – | – | yes | – |
@@ -410,12 +410,16 @@ column per arm and post-baseline category (`A_Low`, `A_Normal`, `A_High`,
 big_n <- c(A = 60L, B = 58L)
 
 lb_pages <- as_rtftables(lb,
-  page_by   = "PARAM",   # a page per parameter ...
-  drop_cols = "PARAM",   # ... but never print it
-  border    = "tfl") |>
-  set_col_header(
+  page_by     = "PARAM",         # a page per parameter ...
+  drop_cols   = "PARAM",         # ... but never print it
+  # PARAM and Baseline as they are, the counts by digit
+  cell_format = c(list(NULL, NULL), rep(list("right_align"), 6)),
+  border      = "tfl") |>
+  set_col_header(                # rows top first
     list(col_cell(c("A_Low", "A_High"), sprintf("Drug A\nN=%d", big_n[["A"]])),
          col_cell(c("B_Low", "B_High"), sprintf("Drug B\nN=%d", big_n[["B"]]))),
+    list(col_cell(c("A_Low", "A_High"), "Worst Post-baseline"),
+         col_cell(c("B_Low", "B_High"), "Worst Post-baseline")),
     c("Baseline", rep(c("Low", "Normal", "High"), 2)))
 
 lb_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>

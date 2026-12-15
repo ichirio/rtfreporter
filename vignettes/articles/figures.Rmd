@@ -80,16 +80,25 @@ then `rtf_figures()`.
 ```{r ggplot-figure}
 library(ggplot2)
 
+# invented summary statistics: the change from baseline is 0 at week 0
 dat <- data.frame(
   week = rep(0:12, 2),
-  arm  = rep(c("Placebo", "Drug"), each = 13),
-  mean = c(seq(0, 6,  length.out = 13) + rnorm(13, 0, 0.2),
-           seq(0, 11, length.out = 13) + rnorm(13, 0, 0.2))
+  arm  = rep(c("Placebo", "Drug"), each = 13)
 )
+dat$mean <- ifelse(dat$arm == "Drug", 0.9, 0.5) * dat$week +
+  ifelse(dat$week == 0, 0, rnorm(nrow(dat), 0, 0.2))
+dat$se   <- ifelse(dat$week == 0, 0, 0.4 + 0.05 * dat$week)
 
+dodge <- position_dodge(width = 0.4)
 p <- ggplot(dat, aes(week, mean, colour = arm)) +
-  geom_line(linewidth = 0.7) +
-  labs(x = "Study week", y = "Mean change from baseline", colour = NULL) +
+  geom_line(linewidth = 0.7, position = dodge) +
+  geom_point(size = 1.5, position = dodge) +
+  geom_errorbar(aes(ymin = mean - se, ymax = mean + se), width = 0.3,
+                position = dodge) +
+  scale_x_continuous(breaks = 0:12) +
+  labs(x = "Study week",
+       y = "Mean (SE) change from baseline\nin symptom score",
+       colour = NULL) +
   theme_minimal(base_size = 11) +
   theme(legend.position = "bottom")
 
@@ -99,13 +108,13 @@ doc <- rtf_document(
   rtf_section(
     header = rtf_header(list(
       c(l = "Ichirio Pharma",                      r = "DRAFT"),
-      c(l = "Protocol: {STUDY} (CDISC pilot data)", r = "Page {PAGE} of {TOTAL_PAGES}"),
+      c(l = "Protocol: {STUDY}",                   r = "Page {PAGE} of {TOTAL_PAGES}"),
       c(c = ""),
       c(c = "Figure 14.2.1"),
-      c(c = "Mean Change from Baseline by Week"),
+      c(c = "Mean (SE) Change from Baseline in Symptom Score by Week"),
       c(c = "<Full Analysis Set>"))),
     footer = rtf_footer(list(
-      c(l = "Error bars omitted for clarity."),
+      c(l = "SE = standard error; the bars are the mean +/- 1 SE."),
       c(l = "{PROGRAM_FULL}    Generated on: {DATETIME}")))) |>
   rtf_figures(list(p))
 
@@ -154,7 +163,7 @@ fig
   rtf_section(
     header = rtf_header(list(
       c(l = "Ichirio Pharma",                      r = "DRAFT"),
-      c(l = "Protocol: {STUDY} (CDISC pilot data)", r = "Page {PAGE} of {TOTAL_PAGES}"),
+      c(l = "Protocol: {STUDY}",                   r = "Page {PAGE} of {TOTAL_PAGES}"),
       c(c = ""),
       c(c = "Figure 14.2.3"),
       c(c = "Miles per Gallon by Number of Cylinders"),
@@ -295,13 +304,14 @@ report <- rtf_document(
   rtf_section(
     header = rtf_header(list(
       c(l = "Ichirio Pharma",                      r = "DRAFT"),
-      c(l = "Protocol: {STUDY} (CDISC pilot data)", r = "Page {PAGE} of {TOTAL_PAGES}"))),
+      c(l = "Protocol: {STUDY}",                   r = "Page {PAGE} of {TOTAL_PAGES}"))),
     footer = rtf_footer(list(
       c(l = "{PROGRAM_FULL}    Generated on: {DATETIME}")))) |>
   rtf_tables(list(head(mtcars[, 1:4], 8)),
              titles = list(c("Table 14.1.1", "Vehicle characteristics"))) |>
   rtf_figures(list(p, function() hist(mtcars$mpg, main = NULL, xlab = "MPG")),
-              titles = list(c("Figure 14.2.1", "Mean change by week"),
+              titles = list(c("Figure 14.2.1",
+                              "Mean (SE) Change from Baseline in Symptom Score by Week"),
                             c("Figure 14.2.2", "Distribution of MPG")))
 
 out <- file.path(tempdir(), "figures.rtf")
@@ -330,7 +340,8 @@ page (`rtf_layout()` shows how the pages fall).
 doc <- rtf_document() |>
   rtf_tables(list(head(mtcars[, 1:4], 8)),
              titles = list(c("Table 14.1.1", "Vehicle characteristics"))) |>
-  rtf_figures(p, titles = list(c("Figure 14.2.1", "Mean change by week")),
+  rtf_figures(p, titles = list(c("Figure 14.2.1",
+                                 "Mean (SE) Change from Baseline in Symptom Score by Week")),
               height_twips = 4320L, page_break = FALSE)   # 3 in high
 rtf_layout(doc)
 ```
