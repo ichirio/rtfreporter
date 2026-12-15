@@ -325,10 +325,13 @@ Their arguments barely overlap — choose by the shape of the table, not by habi
 | Setting | DM | AE | PK | LB shift |
 |---|---|---|---|---|
 | `stub` (hierarchy) | – | yes | yes | – |
-| `group_col` / `group_by` | yes | yes | yes | yes |
-| `blank_rows` | – | yes | yes | yes |
+| `group_col` / `group_by` | yes | yes | yes | – |
+| `blank_rows` | – | yes | yes | – |
 | `split` / `max_rows` | yes | yes | yes | – |
+| `page_by` (a page per value) | – | – | – | yes |
 | `drop_cols` (hidden carrier) | – | – | – | yes |
+| `cell_format` (n, % aligned) | – | yes | – | – |
+| `set_col_header()` (N=xx) | – | yes | – | yes |
 | `set_decimal_split()` | – | – | yes | – |
 | `paginate_cols()` (too wide) | – | – | yes | – |
 
@@ -352,22 +355,29 @@ generate_rtfreport(dm_doc, "dm.rtf", overwrite = TRUE)
 ### 5b. AE — SOC / PT hierarchy folded into one stub column
 
 ```r
+big_n <- c(`Drug A` = 60L, `Drug B` = 58L)     # treated subjects per arm
+ae_hdr <- sprintf("%s\nN=%d\nn (%%)", names(big_n), big_n)
+names(ae_hdr) <- names(big_n)                  # a named patch: these columns
+
+ae_pages <- as_rtftables(ae,
+  stub        = c("SOC", "PT"),   # the hierarchy DM does not have
+  # equivalently, and with more settings available:
+  #   stub = stub_spec(c("SOC", "PT"), label = "SOC / Preferred Term")
+  group_by    = "indent",         # groups are found by indentation
+  blank_rows  = "between_groups",
+  split       = "group_safe",
+  max_rows    = 20,
+  cell_format = "count_paren_bare",  # n and (%) in columns, a bare "0" too
+  border      = "tfl") |>
+  set_col_header(ae_hdr)          # "Drug A" / "N=60" / "n (%)"
+
 ae_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>
-  rtf_tables(
-    as_rtftables(ae,
-      stub       = c("SOC", "PT"),   # the hierarchy DM does not have
-      # equivalently, and with more settings available:
-      #   stub = stub_spec(c("SOC", "PT"), label = "SOC / Preferred Term")
-      group_by   = "indent",         # groups are found by indentation
-      blank_rows = "between_groups",
-      split      = "group_safe",
-      max_rows   = 20,
-      border     = "tfl"),
-    titles    = list(c("Table 14.3.1",
-                       "Adverse Events by System Organ Class and Preferred Term",
-                       "<Safety Analysis Set>")),
-    footnotes = list("Percentages use the number of treated subjects.")
-  )
+  rtf_tables(ae_pages,
+    titles = list(c("Table 14.3.1",
+                    "Adverse Events by System Organ Class and Preferred Term",
+                    "<Safety Analysis Set>"))) |>
+  rtf_footnotes("Percentages use the number of treated subjects (N).",
+                border = rtf_border(top = TRUE))   # the rule under the table
 ```
 
 ### 5c. PK — decimal alignment, and a table wider than the page
@@ -390,14 +400,33 @@ pk_doc <- rtf_document(page = rtf_page(orientation = "landscape"))
 for (p in pk_pages) pk_doc <- rtf_tables(pk_doc, p)
 ```
 
-### 5d. LB shift — grouped by a column that is never printed
+### 5d. LB shift — one parameter per page, named at its top
+
+`lb` has a `PARAM` column, `Baseline` (Low / Normal / High, down) and one
+column per arm and post-baseline category (`A_Low`, `A_Normal`, `A_High`,
+`B_Low`, ...).
 
 ```r
-as_rtftables(lb,
-  group_col  = "PARAMCD",   # group by it ...
-  drop_cols  = "PARAMCD",   # ... but never print it
-  blank_rows = "between_groups",
-  border     = "tfl")
+big_n <- c(A = 60L, B = 58L)
+
+lb_pages <- as_rtftables(lb,
+  page_by   = "PARAM",   # a page per parameter ...
+  drop_cols = "PARAM",   # ... but never print it
+  border    = "tfl") |>
+  set_col_header(
+    list(col_cell(c("A_Low", "A_High"), sprintf("Drug A\nN=%d", big_n[["A"]])),
+         col_cell(c("B_Low", "B_High"), sprintf("Drug B\nN=%d", big_n[["B"]]))),
+    c("Baseline", rep(c("Low", "Normal", "High"), 2)))
+
+lb_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>
+  rtf_section(header = rtf_header(rows = list(
+    c(l = "Parameter: {PARAM}")))) |>   # the page's PARAM value
+  rtf_tables(lb_pages,
+    titles = list(c("Table 14.3.4.1",
+                    "Shift from Baseline to Worst Post-baseline Category",
+                    "<Safety Analysis Set>"))) |>
+  rtf_footnotes("Low / Normal / High: the site's reference range categories.",
+                border = rtf_border(top = TRUE))
 ```
 
 ---
