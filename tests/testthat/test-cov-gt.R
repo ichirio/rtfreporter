@@ -80,7 +80,7 @@ test_that("FT-TB1160-1 [FR-TB639]: a cells_stub(columns =) footnote mark shows o
   t <- as_rtftable(g)
   expect_identical(t$data$id[2L], "b^{1}")
   # a right-aligned body cell: the mark before the value, as gt prints it
-  expect_identical(t$data$x[3L], "^{2} 3")
+  expect_identical(t$data$x[3L], "^{2}\u00a03")
 })
 
 test_that("summary and grand-summary footnotes are numbered after the body", {

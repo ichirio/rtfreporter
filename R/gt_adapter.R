@@ -1164,7 +1164,8 @@
 # gt's footnote marks `body` (from .gt_footnote_marks()) on the cells of
 # `data` (columns `body_vars`, the first stub "::rowname::"): a cell's marks
 # sorted and joined by ",", before the value in a right-aligned column
-# ("^{4} 1"), after it elsewhere ("a^{3}") -- where gt prints them.
+# ("^{4}", a no-break space, "1"), after it elsewhere ("a^{3}") -- where and
+# as gt prints them (the one-stub path gets the same from gt's HTML).
 .gt_put_cell_marks <- function(data, body, body_vars, boxh, spec) {
   if (is.null(body) || !nrow(body)) return(data)
   vars <- as.character(boxh$var)
@@ -1181,7 +1182,7 @@
     k <- match(v, vars)
     right <- !type[k] %in% "stub" && "column_align" %in% names(boxh) &&
       identical(as.character(boxh$column_align[[k]]), "right")
-    data[[j]][r] <- if (right) paste0(m, " ", data[[j]][r])
+    data[[j]][r] <- if (right) paste0(m, "\u00a0", data[[j]][r])
                     else paste0(data[[j]][r], m)
   }
   data
