@@ -87,6 +87,7 @@ home:
           **Next release**:
 
           - plan_total(over = ) totals several column keys at once (a shift table's each arm's Total and the arms' Total group), and row_label labels the Total row ([#1172](https://github.com/ichirio/rtfreporter/issues/1172)).
+          - gt input with two stub columns: footnote marks show on the stub and body cells, and summary_rows() / grand_summary_rows() rows print in the body ([#1160](https://github.com/ichirio/rtfreporter/issues/1160)).
 
           **Later**:
 
