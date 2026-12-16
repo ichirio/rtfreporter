@@ -2841,9 +2841,10 @@ plan_total <- function(.plan, label = NULL, position = NULL, direction = NULL,
 #'   meets the conditions; `FALSE`: only when **every** column's does.
 #' @param parents What a parent row (a SOC, its PT key empty) does:
 #'   \describe{
-#'     \item{`"keep"`}{(default) it stays exactly when one of its children
-#'       does, so no SOC is left without its PTs and none is kept for its
-#'       own count.}
+#'     \item{`"keep"`}{(default) a parent row is kept when one of its
+#'       children is, so no SOC is left without its PTs; except when `by`
+#'       names the parent's own level: then its own count decides for the
+#'       group.}
 #'     \item{`"drop"`}{it is judged by its own counts, as any row.}
 #'   }
 #'   An overall row (`normalize_ard(overall = )`, "Any TEAE") always stays.

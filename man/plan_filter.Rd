@@ -19,9 +19,10 @@ meets the conditions; \code{FALSE}: only when \strong{every} column's does.}
 
 \item{parents}{What a parent row (a SOC, its PT key empty) does:
 \describe{
-\item{\code{"keep"}}{(default) it stays exactly when one of its children
-does, so no SOC is left without its PTs and none is kept for its
-own count.}
+\item{\code{"keep"}}{(default) a parent row is kept when one of its
+children is, so no SOC is left without its PTs; except when \code{by}
+names the parent's own level: then its own count decides for the
+group.}
 \item{\code{"drop"}}{it is judged by its own counts, as any row.}
 }
 An overall row (\code{normalize_ard(overall = )}, "Any TEAE") always stays.}
