@@ -35,7 +35,7 @@
                          .bt_top(rows[i - 1L]))
 }
 
-test_that("FT-PL1207-1 [FR-PL1008]: (SR1269) the sentence alone has a rule on top: with a header, with none, under a leading blank row", {
+test_that("FT-PL1208-1 [FR-PL1008]: (SR1269) the sentence alone has a rule on top: with a header, with none, under a leading blank row", {
   # a header: the rule on the sentence's row, the header's own rules kept
   r <- .bt_rows(.bt_plan(position = "replace"))
   i <- .bt_at(r)
@@ -59,7 +59,7 @@ test_that("FT-PL1207-1 [FR-PL1008]: (SR1269) the sentence alone has a rule on to
   expect_false(.bt_top(r[.bt_at(r)]))
 })
 
-test_that("FT-PL1207-2 [FR-PL1008]: (SR1269) a listing of no record and a paged table; the rows kept only with TRUE", {
+test_that("FT-PL1208-2 [FR-PL1008]: (SR1269) a listing of no record and a paged table; the rows kept only with TRUE", {
   none <- data.frame(USUBJID = character(), AETERM = character())
   lp <- table_plan(none) |> plan_listing(listing_col("USUBJID"), listing_col("AETERM")) |>
     plan_empty("None.")
@@ -78,7 +78,7 @@ test_that("FT-PL1207-2 [FR-PL1008]: (SR1269) a listing of no record and a paged 
   expect_true(.bt_top(r[.bt_at(r)]))
 })
 
-test_that("FT-PL1207-3 [FR-PL1008]: (SR1269) a table that is not empty is unchanged; the argument is checked", {
+test_that("FT-PL1208-3 [FR-PL1008]: (SR1269) a table that is not empty is unchanged; the argument is checked", {
   some <- .bt_ard(c(1, 0))
   plain <- table_plan(some, cols = "ARM") |> plan_cells(categorical = "{n}", notes = FALSE)
   want <- .bt_rows(plain)
@@ -93,7 +93,7 @@ test_that("FT-PL1207-3 [FR-PL1008]: (SR1269) a table that is not empty is unchan
   expect_error(plan_empty(plain, border_top = NA), "is TRUE, FALSE, or NULL", fixed = TRUE)
 })
 
-test_that("FT-PL1207-4 [FR-PL1009]: (SR1267) the sentence alone is one cell across the table; beside other rows it stays in the label column", {
+test_that("FT-PL1208-4 [FR-PL1009]: (SR1267) the sentence alone is one cell across the table; beside other rows it stays in the label column", {
   ncell <- function(row) lengths(regmatches(row, gregexpr("\\cellx", row, fixed = TRUE)))
   # five arms and a header: the label column is narrow, the sentence spans
   arms <- paste("Arm", LETTERS[1:5])
