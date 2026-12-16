@@ -120,3 +120,31 @@ test_that("FT-PL1208-4 [FR-PL1009]: (SR1267) the sentence alone is one cell acro
   r <- .bt_rows(.bt_plan(five))
   expect_identical(ncell(r[.bt_at(r)]), 6L)
 })
+
+test_that("FT-PL1208-5 [FR-PL1009]: (SR1267, SR1269) a sentence alone below another row (a label row) still spans, with its rule", {
+  p <- .bt_plan(position = "replace")
+  invisible(plan_apply(p, "pages"))
+  expect_true(plan_is_empty(p))
+  # a page whose sentence is row 2, under a label row
+  pg <- rtftable(data.frame(label = c("Deaths", "None."), A = c("", ""), B = c("", ""),
+                            stringsAsFactors = FALSE))
+  pg <- rtfreporter:::.plan_empty_rule(p, pg)
+  expect_true(isTRUE(pg$cell_styles[[2L]]$span_row))
+  expect_null(pg$cell_styles[[1L]]$span_row)
+  f <- tempfile(fileext = ".rtf")
+  on.exit(unlink(f), add = TRUE)
+  generate_rtfreport(rtf_document() |>
+                       rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL)) |>
+                       rtf_tables(list(pg)), f, overwrite = TRUE)
+  r <- grep("^\\\\trowd", readLines(f, warn = FALSE), value = TRUE)
+  i <- .bt_at(r)
+  expect_identical(lengths(regmatches(r[i], gregexpr("\\cellx", r[i], fixed = TRUE))), 1L)
+  expect_true(.bt_top(r[i]))
+  # FALSE: the span, no rule
+  p0 <- .bt_plan(position = "replace", border_top = FALSE)
+  invisible(plan_apply(p0, "pages"))
+  pg0 <- rtfreporter:::.plan_empty_rule(p0, rtftable(data.frame(
+    label = c("Deaths", "None."), A = c("", ""), stringsAsFactors = FALSE)))
+  expect_true(isTRUE(pg0$cell_styles[[2L]]$span_row))
+  expect_null(pg0$cell_styles[[2L]]$span_border)
+})

@@ -1297,6 +1297,11 @@
     if (!is.na(v) && nzchar(as.character(v))) { txt <- as.character(v); break }
   }
   right <- cellx[length(cellx)]
+  # plan_empty()'s rule on a spanned sentence row that is not the page's
+  # first (its own field: a label row's cell borders stay as they were)
+  if (inherits(row_cell_styles$span_border, "rtf_border")) {
+    border_spec <- .merge_rtf_border(border_spec, row_cell_styles$span_border)
+  }
   cell_def <- paste0(.build_border_commands(border_spec, color_index_map),
                      valign_cmd, "\\cellx", right)
   content <- .data_cell_content(col_spec[[1L]], txt, 1L, row_cell_styles,

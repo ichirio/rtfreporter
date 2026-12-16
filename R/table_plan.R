@@ -4852,8 +4852,9 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
 # it stays in the label column.  border_top: a rule on top of it -- on a
 # page's first row the first_row zone's top, which a leading blank row
 # takes (it then meets the header's rule, or stands under the titles); on
-# another row its own cells' top (style_body()).  NULL: the rule when it
-# stands alone.  The header's rules and the other zones stay.
+# another row its own cells' top (style_body()), or, spanned, the span's
+# (span_border).  NULL: the rule when it stands alone.  The header's rules
+# and the other zones stay.
 .plan_empty_rule <- function(plan, out) {
   if (!isTRUE(plan$cache$empty)) return(out)
   e <- .plan_resolve(plan, "empty")
@@ -4871,14 +4872,16 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     hit <- which(Reduce(`|`, lapply(d, function(v) as.character(v) %in% e$text)))
     if (!length(hit)) return(pg)
     r <- hit[1L]
-    if (r > 1L) {
-      if (bt) pg <- style_body(pg, rows = r, border = rtf_border(top = TRUE))
-      return(pg)
-    }
     if (alone) {
       cs <- pg$cell_styles %||% vector("list", nrow(d))
-      cs[[1L]] <- c(cs[[1L]] %||% list(), list(span_row = TRUE))
+      cs[[r]] <- c(cs[[r]] %||% list(), list(span_row = TRUE))
+      # below another row (a label or page_by row): the rule the span draws
+      if (bt && r > 1L) cs[[r]]$span_border <- rtf_border(top = TRUE)
       pg$cell_styles <- cs
+      if (r > 1L) return(pg)
+    } else if (r > 1L) {
+      if (bt) pg <- style_body(pg, rows = r, border = rtf_border(top = TRUE))
+      return(pg)
     }
     if (bt) {
       line <- rtf_border(top = TRUE)$top
