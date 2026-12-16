@@ -261,9 +261,9 @@ ae <- data.frame(
 ae_gt <-
   gt(ae, groupname_col = "SOC", rowname_col = "PT") |>
   cols_label(PT = "Preferred Term",
-             Placebo_n = "Placebo",
-             Active_n  = "Active",
-             Total_n   = "Total") |>
+             Placebo_n = "Placebo (N=30)",
+             Active_n  = "Active (N=30)",
+             Total_n   = "Total (N=60)") |>
   tab_stubhead(label = "SOC / PT") |>
   cols_align("right", columns = c(Placebo_n, Active_n, Total_n)) |>
   tab_spanner(label = "Treatment Arm",
