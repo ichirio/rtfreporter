@@ -3721,7 +3721,8 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
 # one whose statistics do not answer it is unknown.  A row stays when any
 # column passes (`any = TRUE`) or all that answer do, and when no column
 # answers at all; rows sharing the key `by` stay together when any of them
-# stays (a statistic a row lacks read from its group).  A parent
+# stays (a statistic a row lacks read from its group), or as their own
+# leading row (a SOC's) does when it answers.  A parent
 # row (a SOC, its PT key empty) stays, with `parents = "keep"`, exactly when
 # one of its children does; an overall row always stays.
 .ard_filter_keep <- function(d, colkey, filter, rowrefs, labref) {
@@ -3776,8 +3777,21 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
     if (any_col) any(p) else all(p)
   }, NA)
   row_gid <- gid[match(names(row_pass), rid)]
+  # a group led by its own row (a SOC with `by` = the SOC key: the keys after
+  # `by` empty) is judged by that row when it answers
+  deeper <- if (!is.null(filter$by)) refs[-seq_len(match(filter$by, refs))]
+  lead <- if (length(deeper)) {
+    unique(rid[Reduce(`&`, lapply(deeper, function(k) is.na(d[[k]])))])
+  }
+  row_lead <- names(row_pass) %in% lead
   grp_pass <- split(row_pass, factor(row_gid, levels = unique(gid)))
-  grp_keep <- vapply(grp_pass, function(p) all(is.na(p)) || any(p, na.rm = TRUE), NA)
+  grp_lead <- split(row_lead, factor(row_gid, levels = unique(gid)))
+  grp_keep <- vapply(names(grp_pass), function(g) {
+    p <- grp_pass[[g]]
+    pl <- p[grp_lead[[g]] & !is.na(p)]
+    if (length(pl)) return(any(pl))
+    all(is.na(p)) || any(p, na.rm = TRUE)
+  }, NA)
   unknown <- names(grp_pass)[vapply(grp_pass, function(p) all(is.na(p)), NA)]
   keep <- unname(grp_keep[gid])
   # a parent: its own keys set, a deeper key empty, and rows below it

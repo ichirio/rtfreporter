@@ -28,7 +28,9 @@ An overall row (\code{normalize_ard(overall = )}, "Any TEAE") always stays.}
 
 \item{by}{A row key whose rows are judged together (with the keys
 outside it), by its name: the group stays when \strong{any} of its rows
-passes (each row judged as with \code{any}), and goes when none does.  A
+passes (each row judged as with \code{any}), and goes when none does; a
+group led by its own row (\code{by = "SOC"}: the SOC row, its PT key
+empty) is judged by that row when the row answers.  A
 statistic a row lacks is read from the one row of the group that has
 it, in the same column, so a parameter's n / mean / sd as rows stay or
 go together.  \code{NULL} (default): each row on its own.}

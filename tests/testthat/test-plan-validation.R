@@ -182,6 +182,15 @@ test_that("FT-PL6811 [FR-PL1010]: plan_filter(by = KEY) keeps a group any of who
   )
   out <- val_table(val_count_plan(d) |> plan_filter(n > 0, by = "PARAM"))
   expect_identical(val_rows(out), c("P1 W1", "P1 W2"))
+  # a group led by its own row (VISIT empty) is judged by that row
+  h <- rbind(d, data.frame(TRT = c("A", "B"), PARAM = "P2", VISIT = NA,
+                           stat_name = "n", stat = 1))
+  h <- h[order(h$PARAM, !is.na(h$VISIT)), ]
+  h$.label <- ifelse(is.na(h$VISIT), h$PARAM, h$VISIT)
+  hp <- table_plan(h, cols = "TRT", rows = c(param = "PARAM", visit = "VISIT")) |>
+    plan_cells("{n:.0f}", notes = FALSE)
+  out <- val_table(hp |> plan_filter(n == 0, by = "PARAM"))
+  expect_identical(unique(out$param), "P1")
 })
 
 test_that("FT-PL060 [FR-PL151]: plan_filter(parents = \"x\") stops", {
