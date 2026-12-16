@@ -1,0 +1,94 @@
+# plan_empty(border_top = ): a rule on top of the sentence's row, on an
+# empty table only.  Invented counts.
+
+.bt_ard <- function(n = c(0, 0)) {
+  data.frame(ARM = c("Placebo", "Active"), variable = "DTHFL", variable_level = "Y",
+             .label = "Y", .kind = "categorical", stat_name = "n", stat = n,
+             stringsAsFactors = FALSE)
+}
+
+.bt_plan <- function(d = .bt_ard(), ...) {
+  table_plan(d, cols = "ARM") |>
+    plan_cells(categorical = "{n}", notes = FALSE) |>
+    plan_empty("None.", when = "all_zero", ...)
+}
+
+# the table rows of the RTF a plan's pages write (\trowd lines, the
+# header's and footer's left out)
+.bt_rows <- function(p) {
+  f <- tempfile(fileext = ".rtf")
+  on.exit(unlink(f), add = TRUE)
+  doc <- rtf_document() |>
+    rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL)) |>
+    rtf_tables(plan_apply(p, "pages"))
+  generate_rtfreport(doc, f, overwrite = TRUE)
+  x <- readLines(f, warn = FALSE)
+  grep("^\\\\trowd", x, value = TRUE)
+}
+# the row holding the sentence, and the row above it
+.bt_at <- function(rows, text = "None.") which(grepl(text, rows, fixed = TRUE))[1L]
+.bt_top <- function(row) grepl("\\clbrdrt", row, fixed = TRUE)
+# the rule on the sentence's row, or on the leading blank row just above it
+.bt_ruled <- function(rows) {
+  i <- .bt_at(rows)
+  .bt_top(rows[i]) || (i > 1L && grepl("\\trgaph0", rows[i - 1L], fixed = TRUE) &&
+                         .bt_top(rows[i - 1L]))
+}
+
+test_that("FT-PL1207-1 [FR-PL1008]: (SR1269) the sentence alone has a rule on top: with a header, with none, under a leading blank row", {
+  # a header: the rule on the sentence's row, the header's own rules kept
+  r <- .bt_rows(.bt_plan(position = "replace"))
+  i <- .bt_at(r)
+  expect_true(.bt_top(r[i]))
+  expect_true(any(grepl("\\clbrdrb", r[seq_len(i - 1L)], fixed = TRUE)))
+  expect_identical(r[seq_len(i - 1L)],
+                   .bt_rows(.bt_plan(position = "replace", border_top = FALSE))[seq_len(i - 1L)])
+  # no header: the rule under the titles, on the sentence's row
+  r <- .bt_rows(.bt_plan(position = "replace") |> plan_col_header(list()))
+  expect_identical(.bt_at(r), 1L)
+  expect_true(.bt_top(r[1L]))
+  # blank first and last rows: the leading blank row takes the rule, so it
+  # meets the header's; the sentence's row has none of its own
+  r <- .bt_rows(.bt_plan(position = "replace") |> plan_blanks(first = TRUE, last = TRUE))
+  i <- .bt_at(r)
+  expect_false(.bt_top(r[i]))
+  expect_true(.bt_top(r[i - 1L]))
+  expect_false(grepl("None.", r[i - 1L], fixed = TRUE))
+  # FALSE: no rule
+  r <- .bt_rows(.bt_plan(position = "replace", border_top = FALSE))
+  expect_false(.bt_top(r[.bt_at(r)]))
+})
+
+test_that("FT-PL1207-2 [FR-PL1008]: (SR1269) a listing of no record and a paged table; the rows kept only with TRUE", {
+  none <- data.frame(USUBJID = character(), AETERM = character())
+  lp <- table_plan(none) |> plan_listing(listing_col("USUBJID"), listing_col("AETERM")) |>
+    plan_empty("None.")
+  # (a listing's leading blank row takes it)
+  expect_true(.bt_ruled(.bt_rows(lp)))
+  # a paged table: the sentence alone on its page
+  r <- .bt_rows(.bt_plan(position = "replace") |> plan_paginate_rows(max_rows = 1))
+  expect_true(.bt_top(r[.bt_at(r)]))
+  # position last, the 0 rows kept: no rule by default; TRUE draws it
+  # between the rows and the sentence
+  r <- .bt_rows(.bt_plan())
+  i <- .bt_at(r)
+  expect_gt(i, 1L)
+  expect_false(.bt_top(r[i]))
+  r <- .bt_rows(.bt_plan(border_top = TRUE))
+  expect_true(.bt_top(r[.bt_at(r)]))
+})
+
+test_that("FT-PL1207-3 [FR-PL1008]: (SR1269) a table that is not empty is unchanged; the argument is checked", {
+  some <- .bt_ard(c(1, 0))
+  plain <- table_plan(some, cols = "ARM") |> plan_cells(categorical = "{n}", notes = FALSE)
+  want <- .bt_rows(plain)
+  expect_identical(.bt_rows(.bt_plan(some, position = "replace", border_top = TRUE)), want)
+  expect_identical(.bt_rows(.bt_plan(some, position = "replace")), want)
+  # a later call keeps it
+  p <- .bt_plan(position = "replace", border_top = FALSE) |> plan_empty(footnote = "f")
+  r <- .bt_rows(p)
+  expect_false(.bt_top(r[.bt_at(r)]))
+  expect_error(plan_empty(plain, border_top = "yes"),
+               "plan_empty(border_top = ) is TRUE, FALSE, or NULL", fixed = TRUE)
+  expect_error(plan_empty(plain, border_top = NA), "is TRUE, FALSE, or NULL", fixed = TRUE)
+})

@@ -9,7 +9,8 @@ plan_empty(
   text = "No subjects met the criteria.",
   when = NULL,
   position = NULL,
-  footnote = NULL
+  footnote = NULL,
+  border_top = NULL
 )
 }
 \arguments{
@@ -40,6 +41,12 @@ Left out (\code{NULL}): \code{"last"}, or what an earlier \code{plan_empty()} sa
 
 \item{footnote}{A line added to the table's footnotes when it is empty,
 after any \code{\link[=plan_footnotes]{plan_footnotes()}}; \code{NULL} (default) none.}
+
+\item{border_top}{A rule on top of the sentence's row, on an empty table
+only (the column header's own rules stay; a table that is not empty is
+unchanged).  Left out (\code{NULL}): a rule when the sentence stands alone
+(\code{position = "replace"}, or no other row: a listing of no record), or
+what an earlier \code{plan_empty()} said; \code{TRUE} always; \code{FALSE} never.}
 }
 \value{
 The plan, with one more layer.

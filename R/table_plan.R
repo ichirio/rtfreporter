@@ -3234,6 +3234,11 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #'   Left out (`NULL`): `"last"`, or what an earlier `plan_empty()` said.
 #' @param footnote A line added to the table's footnotes when it is empty,
 #'   after any [plan_footnotes()]; `NULL` (default) none.
+#' @param border_top A rule on top of the sentence's row, on an empty table
+#'   only (the column header's own rules stay; a table that is not empty is
+#'   unchanged).  Left out (`NULL`): a rule when the sentence stands alone
+#'   (`position = "replace"`, or no other row: a listing of no record), or
+#'   what an earlier `plan_empty()` said; `TRUE` always; `FALSE` never.
 #'
 #' @return The plan, with one more layer.
 #' @family plan verbs
@@ -3269,7 +3274,8 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #' pages[[1]]
 #' @export
 plan_empty <- function(.plan, text = "No subjects met the criteria.",
-                       when = NULL, position = NULL, footnote = NULL) {
+                       when = NULL, position = NULL, footnote = NULL,
+                       border_top = NULL) {
   # left out, each is an earlier call's value or its default, applied
   # where the layers are resolved (.plan_resolve()).  `text` keeps its
   # default in the signature, because NULL there means "no row".
@@ -3282,8 +3288,13 @@ plan_empty <- function(.plan, text = "No subjects met the criteria.",
   if (!is.null(footnote) && (!is.character(footnote) || !length(footnote))) {
     .ard_stop("plan_empty(footnote = ) is the footnote's text, or NULL.")
   }
+  if (!is.null(border_top) && (!is.logical(border_top) || length(border_top) != 1L ||
+                               is.na(border_top))) {
+    .ard_stop("plan_empty(border_top = ) is TRUE, FALSE, or NULL for when the sentence stands alone.")
+  }
   .plan_layer(.plan, "empty", list(text = if (given) text, when = when,
                                    position = position, footnote = footnote,
+                                   border_top = border_top,
                                    .no_text = if (given) is.null(text)))
 }
 
@@ -4805,6 +4816,8 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   empty <- switch(e$when %||% "auto", no_rows = none, overall_zero = zero,
                   all_zero = none || .plan_all_zero(data), none || zero)
   plan$cache$empty <- isTRUE(empty)
+  # the sentence alone: plan_empty(border_top = NULL)'s rule
+  plan$cache$empty_alone <- identical(e$position, "replace") || !nrow(tbl)
   if (!isTRUE(empty) || isTRUE(e$.no_text) || is.null(e$text)) return(tbl)
   row <- as.data.frame(lapply(tbl, function(v) {
     if (is.character(v)) "" else v[NA_integer_]
@@ -4830,12 +4843,54 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   any(cnt) && all(suppressWarnings(as.numeric(unlist(data$stat[cnt]))) %in% 0)
 }
 
+# plan_empty(border_top = ): on an empty table, a rule on top of the
+# sentence's row (each page's row holding the text): its own cells
+# (style_body()), or on a page's first row the first_row zone's top, which
+# a leading blank row takes; the header's rules and the other zones stay.
+# NULL: only when the sentence stands alone (plan$cache$empty_alone).
+.plan_empty_rule <- function(plan, out) {
+  if (!isTRUE(plan$cache$empty)) return(out)
+  e <- .plan_resolve(plan, "empty")
+  if (!length(e) || isTRUE(e$.no_text) || is.null(e$text)) return(out)
+  bt <- e$border_top %||% isTRUE(plan$cache$empty_alone)
+  if (!isTRUE(bt)) return(out)
+  one <- function(pg) {
+    frames <- .style_body_frames(pg)
+    d <- do.call(rbind, lapply(frames, function(f) {
+      f <- as.data.frame(f, stringsAsFactors = FALSE)
+      names(f) <- seq_along(f)
+      f
+    }))
+    if (is.null(d) || !nrow(d)) return(pg)
+    hit <- which(Reduce(`|`, lapply(d, function(v) as.character(v) %in% e$text)))
+    if (!length(hit)) return(pg)
+    if (hit[1L] > 1L) return(style_body(pg, rows = hit[1L], border = rtf_border(top = TRUE)))
+    # the page's first row: the rule as its first_row zone's top and the
+    # frame's, so that a leading blank row takes it (#869) -- the rule then
+    # stands under the header's (one line) or the titles, not under the blank
+    line <- rtf_border(top = TRUE)$top
+    tb <- pg$border
+    if (!inherits(tb, "rtf_table_border")) tb <- .rtf_table_border()
+    tb$first_row <- .merge_rtf_border(tb$first_row, rtf_border(top = line))
+    tb$frame$top <- tb$first_row$top
+    pg$border <- tb
+    pg
+  }
+  if (inherits(out, "rtftable")) return(one(out))
+  if (!is.list(out)) return(out)
+  for (i in seq_along(out)) {
+    if (inherits(out[[i]], "rtftable")) out[[i]] <- one(out[[i]])
+  }
+  out
+}
+
 # plan_empty() on a listing: a listing with no record (and `when` not
 # "overall_zero", which is an ARD's) gets its sentence as one row, in its
 # first column; the other cells blank.  Remembered for the footnote.
 .plan_empty_listing <- function(plan, d, e) {
   empty <- nrow(d) == 0L && !identical(e$when, "overall_zero")
   plan$cache$empty <- isTRUE(empty)
+  plan$cache$empty_alone <- TRUE
   if (!empty || isTRUE(e$.no_text) || is.null(e$text)) return(d)
   row <- as.data.frame(lapply(d, function(v) {
     if (is.character(v)) "" else v[NA_integer_]
@@ -6881,6 +6936,8 @@ plan_n_candidates <- function(.plan) {
   # a border plan_cell_style(where = / a formula) put on a page's last row
   # gives way to the table's border_last_row, as border_group does
   if (!is.null(rtf$cell_styles)) out <- .plan_last_row_wins(out)
+  # plan_empty(border_top = ): the rule on top of the sentence's row
+  out <- .plan_empty_rule(plan, out)
 
   # the `columns` sheet names the columns, so it is applied to the pages,
   # where the names are the ones printed (a folded stub, a hidden carrier)
