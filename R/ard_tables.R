@@ -3749,17 +3749,21 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
   # read from its group (in the same column) when one row there has it --
   # a parameter's n / mean / sd as rows (#1205)
   rec <- paste(rid, colkey, d$context, sep = "\r")
-  grp_rows <- if (!is.null(filter$by)) {
+  sn_all <- as.character(d$stat_name)
+  single <- NULL
+  if (!is.null(filter$by)) {
+    # each group's statistics that one row alone has, found once
     grec <- paste(gid, colkey, d$context, sep = "\r")
-    split(seq_len(nrow(d)), factor(grec, levels = unique(grec)))[grec]
+    gs <- paste(grec, sn_all, sep = "\r")
+    one <- which(!(duplicated(gs) | duplicated(gs, fromLast = TRUE)))
+    single <- split(one, factor(grec[one], levels = unique(grec[one])))
+    single_at <- match(grec, names(single))
   }
   pass <- vapply(split(seq_len(nrow(d)), factor(rec, levels = unique(rec))),
                  function(ii) {
-    if (!is.null(grp_rows)) {
-      gi <- grp_rows[[ii[1L]]]
-      sn <- as.character(d$stat_name[gi])
-      once <- setdiff(names(which(table(sn) == 1L)), d$stat_name[ii])
-      ii <- c(ii, gi[sn %in% once])
+    if (!is.null(single) && !is.na(single_at[ii[1L]])) {
+      gi <- single[[single_at[ii[1L]]]]
+      ii <- c(ii, gi[!sn_all[gi] %in% sn_all[ii]])
     }
     gd <- .ard_guard_data(d[ii, , drop = FALSE])
     ok <- vapply(conds, function(cnd) {
