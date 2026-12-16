@@ -3223,9 +3223,14 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #'     \item{`"no_rows"`}{no body row, after [plan_filter()].}
 #'     \item{`"overall_zero"`}{its overall row (`normalize_ard(overall = )`)
 #'       is 0 in every column.}
+#'     \item{`"all_zero"`}{no body row, or every count is 0 in every
+#'       column: the `n` of the categorical rows and the `N` of the
+#'       continuous ones (a summary table, which has no overall row).  A
+#'       table with no such count is not empty.  Not part of `"auto"`.}
 #'   }
 #' @param position Where the row goes: `"last"` (after the rows: the
-#'   overall row's 0 stays), `"first"` or `"replace"` (the row alone).
+#'   overall row's 0 stays), `"first"` or `"replace"` (the row alone:
+#'   the column headers and the sentence).
 #'   Left out (`NULL`): `"last"`, or what an earlier `plan_empty()` said.
 #' @param footnote A line added to the table's footnotes when it is empty,
 #'   after any [plan_footnotes()]; `NULL` (default) none.
@@ -3268,7 +3273,7 @@ plan_empty <- function(.plan, text = "No subjects met the criteria.",
   # left out, each is an earlier call's value or its default, applied
   # where the layers are resolved (.plan_resolve()).  `text` keeps its
   # default in the signature, because NULL there means "no row".
-  if (!is.null(when)) when <- match.arg(when, c("auto", "no_rows", "overall_zero"))
+  if (!is.null(when)) when <- match.arg(when, c("auto", "no_rows", "overall_zero", "all_zero"))
   if (!is.null(position)) position <- match.arg(position, c("last", "first", "replace"))
   given <- !missing(text)
   if (!is.null(text) && (!is.character(text) || length(text) != 1L || is.na(text))) {
@@ -4797,7 +4802,8 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # no row but the overall row (plan_filter() keeps it)
   ov_labels <- unique(as.character(data$.label[is_ov]))
   none <- !any(!as.character(tbl[[lcol]]) %in% ov_labels)
-  empty <- switch(e$when %||% "auto", no_rows = none, overall_zero = zero, none || zero)
+  empty <- switch(e$when %||% "auto", no_rows = none, overall_zero = zero,
+                  all_zero = none || .plan_all_zero(data), none || zero)
   plan$cache$empty <- isTRUE(empty)
   if (!isTRUE(empty) || isTRUE(e$.no_text) || is.null(e$text)) return(tbl)
   row <- as.data.frame(lapply(tbl, function(v) {
@@ -4810,6 +4816,18 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
          first = rbind(row, tbl),
          replace = row,
          rbind(tbl, row))
+}
+
+# plan_empty(when = "all_zero"): every count of the long frame is 0 -- the
+# `n` of a categorical row, the `N` of a continuous one (without `.kind`,
+# every `n`), in every column.  A frame with no count is not empty.
+.plan_all_zero <- function(data) {
+  sn <- as.character(data$stat_name)
+  cnt <- if (".kind" %in% names(data)) {
+    k <- as.character(data$.kind)
+    (k %in% "categorical" & sn %in% "n") | (k %in% "continuous" & sn %in% "N")
+  } else sn %in% "n"
+  any(cnt) && all(suppressWarnings(as.numeric(unlist(data$stat[cnt]))) %in% 0)
 }
 
 # plan_empty() on a listing: a listing with no record (and `when` not

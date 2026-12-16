@@ -27,10 +27,15 @@ what an earlier \code{plan_empty()} said):
 \item{\code{"no_rows"}}{no body row, after \code{\link[=plan_filter]{plan_filter()}}.}
 \item{\code{"overall_zero"}}{its overall row (\code{normalize_ard(overall = )})
 is 0 in every column.}
+\item{\code{"all_zero"}}{no body row, or every count is 0 in every
+column: the \code{n} of the categorical rows and the \code{N} of the
+continuous ones (a summary table, which has no overall row).  A
+table with no such count is not empty.  Not part of \code{"auto"}.}
 }}
 
 \item{position}{Where the row goes: \code{"last"} (after the rows: the
-overall row's 0 stays), \code{"first"} or \code{"replace"} (the row alone).
+overall row's 0 stays), \code{"first"} or \code{"replace"} (the row alone:
+the column headers and the sentence).
 Left out (\code{NULL}): \code{"last"}, or what an earlier \code{plan_empty()} said.}
 
 \item{footnote}{A line added to the table's footnotes when it is empty,
