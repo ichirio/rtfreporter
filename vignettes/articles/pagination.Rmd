@@ -130,9 +130,12 @@ Give `split_rows` the row numbers at which a new page should start. Use this
 when you know exactly where the breaks go.
 
 ```{r rows}
-pages <- as_rtftables(df, split = "rows", split_rows = c(6, 9))
+pages <- as_rtftables(df, split = "rows", split_rows = c(4, 9))
 show_pages(pages)
 ```
+
+A fixed row cut takes no notice of the groups: the cut at row 4 splits the
+Age group across pages 1 and 2, which `"group_safe"` below never does.
 
 ```{r, echo = FALSE, fold = FALSE}
 .keep(pages, "pg_rows.rtf")
@@ -181,6 +184,10 @@ group label (which `rtf_tables()` can use, e.g. with `auto_section = TRUE`).
 pages <- as_rtftables(df, split = "by_value")
 names(pages)
 ```
+
+On this small table the pages are the same as `"group_safe"`'s above, because
+with `max_rows = 6` no two groups fit on one page anyway; `"by_value"` gives
+each group a page of its own however short, and names it.
 
 ```{r, echo = FALSE, fold = FALSE}
 .keep(pages, "pg_by_value.rtf")

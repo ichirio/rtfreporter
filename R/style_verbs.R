@@ -444,6 +444,13 @@ style_header.rtftable <- function(x, row = NULL, cols = NULL, label = NULL,
                                   border = NULL, align = NULL, bold = NULL,
                                   italic = NULL, underline = NULL, ...) {
   .check_own_dots(list(...), style_header.rtftable, "style_header")
+  if (is.null(x$col_header) && !is.null(x$data_list)) {
+    # Several data frames: each one's header (its column names when it has
+    # none), the first one's the table's, as set_col_header() leaves it (#1195)
+    x$col_header_list <- Map(function(h, df) h %||% list(names(df)),
+                             x$col_header_list, x$data_list)
+    x$col_header <- x$col_header_list[[1L]]
+  }
   if (is.null(x$col_header) || length(x$col_header) == 0L) {
     # No header of its own: the one the writer prints, the columns' names
     # (generate_rtfreport()'s `tbl$col_header %||% list(names(df))`), made
