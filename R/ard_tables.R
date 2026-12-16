@@ -3720,7 +3720,9 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
 # column) passes when every condition holds over its statistics and keys;
 # one whose statistics do not answer it is unknown.  A row stays when any
 # column passes (`any = TRUE`) or all that answer do, and when no column
-# answers at all; rows sharing the key `by` are judged together.  A parent
+# answers at all; rows sharing the key `by` stay together when any of them
+# stays (a statistic a row lacks read from its group), or as their own
+# leading row (a SOC's) does when it answers.  A parent
 # row (a SOC, its PT key empty) stays, with `parents = "keep"`, exactly when
 # one of its children does; an overall row always stays.
 .ard_filter_keep <- function(d, colkey, filter, rowrefs, labref) {
@@ -3734,17 +3736,35 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
   part <- function(cols) do.call(paste, c(lapply(cols, function(k)
     as.character(d[[k]])), list(sep = "\r")))
   rid <- part(c(refs, lab, "variable"))
+  gid <- rid
   if (!is.null(filter$by)) {
     if (!filter$by %in% refs) {
       .ard_stop(sprintf(paste0(
         "plan_filter(by = \"%s\"): not a row key.  Row keys: %s"),
         filter$by, paste(sQuote(refs), collapse = ", ")))
     }
-    rid <- part(refs[seq_len(match(filter$by, refs))])
+    gid <- part(refs[seq_len(match(filter$by, refs))])
   }
+  # a record is a row in a column; with `by`, a statistic the row lacks is
+  # read from its group (in the same column) when one row there has it --
+  # a parameter's n / mean / sd as rows (#1205)
   rec <- paste(rid, colkey, d$context, sep = "\r")
+  sn_all <- as.character(d$stat_name)
+  single <- NULL
+  if (!is.null(filter$by)) {
+    # each group's statistics that one row alone has, found once
+    grec <- paste(gid, colkey, d$context, sep = "\r")
+    gs <- paste(grec, sn_all, sep = "\r")
+    one <- which(!(duplicated(gs) | duplicated(gs, fromLast = TRUE)))
+    single <- split(one, factor(grec[one], levels = unique(grec[one])))
+    single_at <- match(grec, names(single))
+  }
   pass <- vapply(split(seq_len(nrow(d)), factor(rec, levels = unique(rec))),
                  function(ii) {
+    if (!is.null(single) && !is.na(single_at[ii[1L]])) {
+      gi <- single[[single_at[ii[1L]]]]
+      ii <- c(ii, gi[!sn_all[gi] %in% sn_all[ii]])
+    }
     gd <- .ard_guard_data(d[ii, , drop = FALSE])
     ok <- vapply(conds, function(cnd) {
       v <- tryCatch(eval(cnd, gd, env), error = function(e) NA)
@@ -3752,15 +3772,32 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
     }, NA)
     if (anyNA(ok)) { if (any(ok %in% FALSE)) FALSE else NA } else all(ok)
   }, NA)
+  # a row passes on its columns (NA: none answers); a group of `by` stays
+  # when any of its rows passes, and when none of them answers
   rec_rid <- rid[match(names(pass), rec)]
-  row_keep <- vapply(split(pass, factor(rec_rid, levels = unique(rid))), function(p) {
+  row_pass <- vapply(split(pass, factor(rec_rid, levels = unique(rid))), function(p) {
     p <- p[!is.na(p)]
-    if (!length(p)) return(TRUE)            # nothing answers: kept
+    if (!length(p)) return(NA)
     if (any_col) any(p) else all(p)
   }, NA)
-  unknown <- names(row_keep)[vapply(split(pass, factor(rec_rid, levels = unique(rid))),
-                                    function(p) all(is.na(p)), NA)]
-  keep <- unname(row_keep[rid])
+  row_gid <- gid[match(names(row_pass), rid)]
+  # a group led by its own row (a SOC with `by` = the SOC key: the keys after
+  # `by` empty) is judged by that row when it answers
+  deeper <- if (!is.null(filter$by)) refs[-seq_len(match(filter$by, refs))]
+  lead <- if (length(deeper)) {
+    unique(rid[Reduce(`&`, lapply(deeper, function(k) is.na(d[[k]])))])
+  }
+  row_lead <- names(row_pass) %in% lead
+  grp_pass <- split(row_pass, factor(row_gid, levels = unique(gid)))
+  grp_lead <- split(row_lead, factor(row_gid, levels = unique(gid)))
+  grp_keep <- vapply(names(grp_pass), function(g) {
+    p <- grp_pass[[g]]
+    pl <- p[grp_lead[[g]] & !is.na(p)]
+    if (length(pl)) return(any(pl))
+    all(is.na(p)) || any(p, na.rm = TRUE)
+  }, NA)
+  unknown <- names(grp_pass)[vapply(grp_pass, function(p) all(is.na(p)), NA)]
+  keep <- unname(grp_keep[gid])
   # a parent: its own keys set, a deeper key empty, and rows below it
   if (identical(parents, "keep") && length(refs) > 1L) {
     kv <- lapply(refs, function(k) as.character(d[[k]]))
@@ -3780,7 +3817,7 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
   out <- keep %in% TRUE
   attr(out, "ignored") <- .ard_ignored_bind(
     .ard_tally(d[!out, , drop = FALSE], "dropped by plan_filter()"),
-    .ard_tally(d[out & rid %in% unknown, , drop = FALSE],
+    .ard_tally(d[out & gid %in% unknown, , drop = FALSE],
                "kept by plan_filter(): no statistic answered its condition"))
   out
 }
