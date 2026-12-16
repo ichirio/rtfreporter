@@ -158,6 +158,12 @@ test_that("FT-PL1208-6 [FR-PL1010]: (SR1267, SR1269) the sentence alone has no c
   lr <- .bt_rows(table_plan(none) |> plan_listing(listing_col("USUBJID", label = "Subject"), listing_col("AETERM", label = "Term")) |>
                    plan_empty("None."))
   expect_false(any(grepl("Subject", lr, fixed = TRUE)))
+  # (a narrow listing column does not wrap it: one row, one cell)
+  lw <- .bt_rows(table_plan(none) |> plan_listing(listing_col("USUBJID", width = 5), listing_col("AETERM")) |>
+                   plan_empty("None at all."))
+  i <- which(grepl("None at all.", lw, fixed = TRUE))
+  expect_length(i, 1L)
+  expect_identical(lengths(regmatches(lw[i], gregexpr("\\cellx", lw[i], fixed = TRUE))), 1L)
   # position last (the 0 rows kept) and a table not empty: the header stays
   expect_true(hdr(.bt_rows(.bt_plan())))
   expect_true(hdr(.bt_rows(.bt_plan(.bt_ard(c(1, 0)), position = "replace"))))

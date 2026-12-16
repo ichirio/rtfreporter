@@ -4874,12 +4874,6 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     if (!length(hit)) return(pg)
     r <- hit[1L]
     if (alone) {
-      # (SR1267, SR1269) the sentence alone: no column header -- a rule
-      # under the titles and the sentence, the same in every report
-      pg$col_header <- list()
-      if (!is.null(pg$col_header_list)) {
-        pg$col_header_list <- lapply(pg$col_header_list, function(h) list())
-      }
       cs <- pg$cell_styles %||% vector("list", nrow(d))
       cs[[r]] <- c(cs[[r]] %||% list(), list(span_row = TRUE))
       # below another row (a label or page_by row): the rule the span draws
@@ -4897,6 +4891,32 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
       tb$first_row <- .merge_rtf_border(tb$first_row, rtf_border(top = line))
       tb$frame$top <- tb$first_row$top
       pg$border <- tb
+    }
+    pg
+  }
+  if (inherits(out, "rtftable")) return(one(out))
+  if (!is.list(out)) return(out)
+  for (i in seq_along(out)) {
+    if (inherits(out[[i]], "rtftable")) out[[i]] <- one(out[[i]])
+  }
+  out
+}
+
+# The sentence alone (SR1267, SR1269): no column header on the pages that
+# hold it -- a rule under the titles and the sentence, the same in every
+# report.  Run once the header is set (plan_col_header() and the rest).
+.plan_empty_no_header <- function(plan, out) {
+  if (!isTRUE(plan$cache$empty) || !isTRUE(plan$cache$empty_alone)) return(out)
+  e <- .plan_resolve(plan, "empty")
+  if (!length(e) || isTRUE(e$.no_text) || is.null(e$text)) return(out)
+  one <- function(pg) {
+    has <- any(vapply(.style_body_frames(pg), function(f) {
+      any(vapply(f, function(v) any(as.character(v) %in% e$text), NA))
+    }, NA))
+    if (!has) return(pg)
+    pg$col_header <- list()
+    if (!is.null(pg$col_header_list)) {
+      pg$col_header_list <- lapply(pg$col_header_list, function(h) list())
     }
     pg
   }
@@ -6892,6 +6912,11 @@ plan_n_candidates <- function(.plan) {
   if (length(lst)) {
     cols <- lst$cols; lst$cols <- NULL
     lst <- lst[!vapply(lst, is.null, logical(1L))]
+    # a listing of no record, the sentence alone: not wrapped at a column's
+    # width (one cell across the table, FR-PL1009)
+    if (isTRUE(plan$cache$empty) && isTRUE(plan$cache$empty_alone)) {
+      cols <- lapply(cols, function(cl) { cl$width <- NULL; cl })
+    }
     # plan_blanks(where = "records") is a listing's record separator, and
     # where = "none" takes it away (the multiline type ends each record
     # with one)
@@ -7093,6 +7118,7 @@ plan_n_candidates <- function(.plan) {
   # and where it prints (plan_paginate_group(heading_at = )): rtf_tables()
   # reads it off the pages
   out <- .plan_heading_at(plan, out)
+  out <- .plan_empty_no_header(plan, out)
 
   # the names plan_cell_style() / plan_style(widths = ) / plan_col_header() use:
   # read off the finished page rather than predicted
