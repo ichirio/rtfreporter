@@ -36,19 +36,13 @@
 }
 
 test_that("FT-PL1208-1 [FR-PL1008]: (SR1269) the sentence alone has a rule on top: with a header, with none, under a leading blank row", {
-  # a header: the rule on the sentence's row, the header's own rules kept
+  # the sentence alone (no column header, FR-PL1010): the rule under the
+  # titles, on the sentence's row
   r <- .bt_rows(.bt_plan(position = "replace"))
-  i <- .bt_at(r)
-  expect_true(.bt_top(r[i]))
-  expect_true(any(grepl("\\clbrdrb", r[seq_len(i - 1L)], fixed = TRUE)))
-  expect_identical(r[seq_len(i - 1L)],
-                   .bt_rows(.bt_plan(position = "replace", border_top = FALSE))[seq_len(i - 1L)])
-  # no header: the rule under the titles, on the sentence's row
-  r <- .bt_rows(.bt_plan(position = "replace") |> plan_col_header(list()))
   expect_identical(.bt_at(r), 1L)
   expect_true(.bt_top(r[1L]))
-  # blank first and last rows: the leading blank row takes the rule, so it
-  # meets the header's; the sentence's row has none of its own
+  # blank first and last rows: the leading blank row takes the rule; the
+  # sentence's row has none of its own
   r <- .bt_rows(.bt_plan(position = "replace") |> plan_blanks(first = TRUE, last = TRUE))
   i <- .bt_at(r)
   expect_false(.bt_top(r[i]))
@@ -104,7 +98,8 @@ test_that("FT-PL1208-4 [FR-PL1009]: (SR1267) the sentence alone is one cell acro
   i <- .bt_at(r)
   expect_identical(ncell(r[i]), 1L)
   right <- function(row) max(as.integer(regmatches(row, gregexpr("(?<=\\\\cellx)[0-9]+", row, perl = TRUE))[[1L]]))
-  expect_identical(right(r[i]), right(r[i - 1L]))
+  # (its right edge the table's: the rows' with the 0 rows kept)
+  expect_identical(right(r[i]), right(.bt_rows(.bt_plan(five))[1L]))
   # no header, and a listing of no record: one cell too
   r <- .bt_rows(.bt_plan(five, position = "replace") |> plan_col_header(list()))
   expect_identical(ncell(r[.bt_at(r)]), 1L)
@@ -147,4 +142,23 @@ test_that("FT-PL1208-5 [FR-PL1009]: (SR1267, SR1269) a sentence alone below anot
     label = c("Deaths", "None."), A = c("", ""), stringsAsFactors = FALSE)))
   expect_true(isTRUE(pg0$cell_styles[[2L]]$span_row))
   expect_null(pg0$cell_styles[[2L]]$span_border)
+})
+
+test_that("FT-PL1208-6 [FR-PL1010]: (SR1267, SR1269) the sentence alone has no column header; beside other rows, and on a table not empty, the header stays", {
+  hdr <- function(rows) any(grepl("Placebo", rows, fixed = TRUE))
+  # replace: the sentence alone, no header row, its titles kept
+  r <- .bt_rows(.bt_plan(position = "replace"))
+  expect_false(hdr(r))
+  expect_identical(length(r), 1L)
+  pg <- plan_apply(.bt_plan(position = "replace") |> plan_titles("Table 1"), "pages")
+  pg <- if (inherits(pg, "rtftable")) pg else pg[[1L]]
+  expect_identical(pg$col_header, list())
+  # a listing of no record: no header either
+  none <- data.frame(USUBJID = character(), AETERM = character())
+  lr <- .bt_rows(table_plan(none) |> plan_listing(listing_col("USUBJID", label = "Subject"), listing_col("AETERM", label = "Term")) |>
+                   plan_empty("None."))
+  expect_false(any(grepl("Subject", lr, fixed = TRUE)))
+  # position last (the 0 rows kept) and a table not empty: the header stays
+  expect_true(hdr(.bt_rows(.bt_plan())))
+  expect_true(hdr(.bt_rows(.bt_plan(.bt_ard(c(1, 0)), position = "replace"))))
 })

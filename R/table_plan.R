@@ -3229,16 +3229,17 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #'       table with no such count is not empty.  Not part of `"auto"`.}
 #'   }
 #' @param position Where the row goes: `"last"` (after the rows: the
-#'   overall row's 0 stays), `"first"` or `"replace"` (the row alone:
-#'   the column headers and the sentence).  A sentence that stands alone
-#'   (`"replace"`, or no other row) is one cell across the table's columns;
-#'   beside other rows it is in the label column.
+#'   overall row's 0 stays), `"first"` or `"replace"` (the row alone).
+#'   A sentence that stands alone (`"replace"`, or no other row: a listing
+#'   of no record) is the table with no column header: a rule under the
+#'   titles and the sentence, one cell across the table's columns, so every
+#'   empty table looks the same; titles, footnotes, page header and footer
+#'   stay.  Beside other rows it is in the label column, under the header.
 #'   Left out (`NULL`): `"last"`, or what an earlier `plan_empty()` said.
 #' @param footnote A line added to the table's footnotes when it is empty,
 #'   after any [plan_footnotes()]; `NULL` (default) none.
 #' @param border_top A rule on top of the sentence's row, on an empty table
-#'   only (the column header's own rules stay; a table that is not empty is
-#'   unchanged).  Left out (`NULL`): a rule when the sentence stands alone
+#'   only (a table that is not empty is unchanged).  Left out (`NULL`): a rule when the sentence stands alone
 #'   (`position = "replace"`, or no other row: a listing of no record), or
 #'   what an earlier `plan_empty()` said; `TRUE` always; `FALSE` never.
 #'
@@ -4873,6 +4874,12 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     if (!length(hit)) return(pg)
     r <- hit[1L]
     if (alone) {
+      # (SR1267, SR1269) the sentence alone: no column header -- a rule
+      # under the titles and the sentence, the same in every report
+      pg$col_header <- list()
+      if (!is.null(pg$col_header_list)) {
+        pg$col_header_list <- lapply(pg$col_header_list, function(h) list())
+      }
       cs <- pg$cell_styles %||% vector("list", nrow(d))
       cs[[r]] <- c(cs[[r]] %||% list(), list(span_row = TRUE))
       # below another row (a label or page_by row): the rule the span draws
