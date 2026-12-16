@@ -36,7 +36,9 @@ table with no such count is not empty.  Not part of \code{"auto"}.}
 
 \item{position}{Where the row goes: \code{"last"} (after the rows: the
 overall row's 0 stays), \code{"first"} or \code{"replace"} (the row alone:
-the column headers and the sentence).
+the column headers and the sentence).  A sentence that stands alone
+(\code{"replace"}, or no other row) is one cell across the table's columns;
+beside other rows it is in the label column.
 Left out (\code{NULL}): \code{"last"}, or what an earlier \code{plan_empty()} said.}
 
 \item{footnote}{A line added to the table's footnotes when it is empty,

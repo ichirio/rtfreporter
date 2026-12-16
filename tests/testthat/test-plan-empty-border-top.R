@@ -92,3 +92,31 @@ test_that("FT-PL1207-3 [FR-PL1008]: (SR1269) a table that is not empty is unchan
                "plan_empty(border_top = ) is TRUE, FALSE, or NULL", fixed = TRUE)
   expect_error(plan_empty(plain, border_top = NA), "is TRUE, FALSE, or NULL", fixed = TRUE)
 })
+
+test_that("FT-PL1207-4 [FR-PL1009]: (SR1267) the sentence alone is one cell across the table; beside other rows it stays in the label column", {
+  ncell <- function(row) lengths(regmatches(row, gregexpr("\\cellx", row, fixed = TRUE)))
+  # five arms and a header: the label column is narrow, the sentence spans
+  arms <- paste("Arm", LETTERS[1:5])
+  five <- data.frame(ARM = arms, variable = "DTHFL", variable_level = "Y", .label = "Y",
+                     .kind = "categorical", stat_name = "n", stat = 0, stringsAsFactors = FALSE)
+  p <- .bt_plan(five, position = "replace")
+  r <- .bt_rows(p)
+  i <- .bt_at(r)
+  expect_identical(ncell(r[i]), 1L)
+  right <- function(row) max(as.integer(regmatches(row, gregexpr("(?<=\\\\cellx)[0-9]+", row, perl = TRUE))[[1L]]))
+  expect_identical(right(r[i]), right(r[i - 1L]))
+  # no header, and a listing of no record: one cell too
+  r <- .bt_rows(.bt_plan(five, position = "replace") |> plan_col_header(list()))
+  expect_identical(ncell(r[.bt_at(r)]), 1L)
+  none <- data.frame(USUBJID = character(), AETERM = character())
+  r <- .bt_rows(table_plan(none) |> plan_listing(listing_col("USUBJID"), listing_col("AETERM")) |>
+                  plan_empty("None."))
+  expect_identical(ncell(r[.bt_at(r)]), 1L)
+  # what reads the pages back: the text in the first column, as before
+  pg <- plan_apply(p, "pages")
+  pg <- if (inherits(pg, "rtftable")) pg else pg[[1L]]
+  expect_identical(pg$data[[1L]][1L], "None.")
+  # beside the 0 rows (position last): a cell a column, as before
+  r <- .bt_rows(.bt_plan(five))
+  expect_identical(ncell(r[.bt_at(r)]), 6L)
+})

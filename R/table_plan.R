@@ -3230,7 +3230,9 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #'   }
 #' @param position Where the row goes: `"last"` (after the rows: the
 #'   overall row's 0 stays), `"first"` or `"replace"` (the row alone:
-#'   the column headers and the sentence).
+#'   the column headers and the sentence).  A sentence that stands alone
+#'   (`"replace"`, or no other row) is one cell across the table's columns;
+#'   beside other rows it is in the label column.
 #'   Left out (`NULL`): `"last"`, or what an earlier `plan_empty()` said.
 #' @param footnote A line added to the table's footnotes when it is empty,
 #'   after any [plan_footnotes()]; `NULL` (default) none.
@@ -4843,17 +4845,21 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   any(cnt) && all(suppressWarnings(as.numeric(unlist(data$stat[cnt]))) %in% 0)
 }
 
-# plan_empty(border_top = ): on an empty table, a rule on top of the
-# sentence's row (each page's row holding the text): its own cells
-# (style_body()), or on a page's first row the first_row zone's top, which
-# a leading blank row takes; the header's rules and the other zones stay.
-# NULL: only when the sentence stands alone (plan$cache$empty_alone).
+# plan_empty() on the pages of an empty table: the sentence's row (each
+# page's row holding the text).  Standing alone (position "replace", or no
+# other row) it is one cell to the table's right edge (span_row, as a stub
+# label row), so a narrow label column does not wrap it; beside other rows
+# it stays in the label column.  border_top: a rule on top of it -- on a
+# page's first row the first_row zone's top, which a leading blank row
+# takes (it then meets the header's rule, or stands under the titles); on
+# another row its own cells' top (style_body()).  NULL: the rule when it
+# stands alone.  The header's rules and the other zones stay.
 .plan_empty_rule <- function(plan, out) {
   if (!isTRUE(plan$cache$empty)) return(out)
   e <- .plan_resolve(plan, "empty")
   if (!length(e) || isTRUE(e$.no_text) || is.null(e$text)) return(out)
-  bt <- e$border_top %||% isTRUE(plan$cache$empty_alone)
-  if (!isTRUE(bt)) return(out)
+  alone <- isTRUE(plan$cache$empty_alone)
+  bt <- isTRUE(e$border_top %||% alone)
   one <- function(pg) {
     frames <- .style_body_frames(pg)
     d <- do.call(rbind, lapply(frames, function(f) {
@@ -4864,16 +4870,24 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     if (is.null(d) || !nrow(d)) return(pg)
     hit <- which(Reduce(`|`, lapply(d, function(v) as.character(v) %in% e$text)))
     if (!length(hit)) return(pg)
-    if (hit[1L] > 1L) return(style_body(pg, rows = hit[1L], border = rtf_border(top = TRUE)))
-    # the page's first row: the rule as its first_row zone's top and the
-    # frame's, so that a leading blank row takes it (#869) -- the rule then
-    # stands under the header's (one line) or the titles, not under the blank
-    line <- rtf_border(top = TRUE)$top
-    tb <- pg$border
-    if (!inherits(tb, "rtf_table_border")) tb <- .rtf_table_border()
-    tb$first_row <- .merge_rtf_border(tb$first_row, rtf_border(top = line))
-    tb$frame$top <- tb$first_row$top
-    pg$border <- tb
+    r <- hit[1L]
+    if (r > 1L) {
+      if (bt) pg <- style_body(pg, rows = r, border = rtf_border(top = TRUE))
+      return(pg)
+    }
+    if (alone) {
+      cs <- pg$cell_styles %||% vector("list", nrow(d))
+      cs[[1L]] <- c(cs[[1L]] %||% list(), list(span_row = TRUE))
+      pg$cell_styles <- cs
+    }
+    if (bt) {
+      line <- rtf_border(top = TRUE)$top
+      tb <- pg$border
+      if (!inherits(tb, "rtf_table_border")) tb <- .rtf_table_border()
+      tb$first_row <- .merge_rtf_border(tb$first_row, rtf_border(top = line))
+      tb$frame$top <- tb$first_row$top
+      pg$border <- tb
+    }
     pg
   }
   if (inherits(out, "rtftable")) return(one(out))
@@ -6936,7 +6950,7 @@ plan_n_candidates <- function(.plan) {
   # a border plan_cell_style(where = / a formula) put on a page's last row
   # gives way to the table's border_last_row, as border_group does
   if (!is.null(rtf$cell_styles)) out <- .plan_last_row_wins(out)
-  # plan_empty(border_top = ): the rule on top of the sentence's row
+  # plan_empty(): the sentence's row -- one cell when alone, border_top
   out <- .plan_empty_rule(plan, out)
 
   # the `columns` sheet names the columns, so it is applied to the pages,
