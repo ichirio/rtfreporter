@@ -32,7 +32,7 @@
     plan_apply("table")
 }
 
-test_that("FT-PL1204-1 [FR-PL1007]: when = \"all_zero\": every n and N 0 is empty, the sentence alone with replace; one count not", {
+test_that("FT-PL1206-1 [FR-PL1007]: when = \"all_zero\": every n and N 0 is empty, the sentence alone with replace; one count not", {
   zero <- .az_tab(.az_ard(), text = "None.", when = "all_zero", position = "replace")
   expect_identical(nrow(zero), 1L)
   expect_true("None." %in% unlist(zero))
@@ -58,7 +58,7 @@ test_that("FT-PL1204-1 [FR-PL1007]: when = \"all_zero\": every n and N 0 is empt
   expect_identical(.az_tab(.az_ard(), position = "replace"), plain)
 })
 
-test_that("FT-PL1204-2 [FR-PL1007]: when = \"all_zero\": no count statistic is not empty; plan_is_empty() agrees", {
+test_that("FT-PL1206-2 [FR-PL1007]: when = \"all_zero\": no count statistic is not empty; plan_is_empty() agrees", {
   # continuous rows with no N: nothing to judge by, so not empty
   d <- .az_ard(dth = FALSE)
   d <- d[d$stat_name != "N", ]
