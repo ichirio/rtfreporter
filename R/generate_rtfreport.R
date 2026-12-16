@@ -1667,6 +1667,8 @@
       hdr_spec    <- tbl$col_header_list[[df_i]]
       col_headers <- hdr_spec %||% list(names(df))
       n_this <- nrow(df)
+      # -1 is after the last row of each data frame (#1196)
+      blank_this <- unique(replace(blank_set, blank_set == -1L, n_this))
 
       # Slice the cell_styles window for this DF section.
       cs_section <- if (!is.null(cs_all) && row_offset < length(cs_all)) {
@@ -1682,7 +1684,7 @@
         hdr_h       = hdr_h,
         data_h      = data_h,
         blank_h     = blank_h,
-        blank_set   = blank_set,
+        blank_set   = blank_this,
         pad_l       = pad_l,
         pad_r       = pad_r,
         valign_cmd  = valign_cmd,

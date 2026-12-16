@@ -82,6 +82,13 @@ test_that("multi-DF blank_rows accepts integer positions only", {
   expect_silent(rtftable(list(df2(), df2()), blank_rows = c(-1L, 0L, 1L)))
 })
 
+test_that("multi-DF blank_rows = -1 is a blank row after each data frame's last row (#1196)", {
+  r <- function(b) rtfreporter:::.render_rtftable(rtftable(list(df2(), df2()),
+                                                           blank_rows = b), 9360L)
+  expect_identical(r(-1L), r(2L))
+  expect_length(r(-1L), length(r(NULL)) + 2L)
+})
+
 # ── row_title + default alignment (#98) ──────────────────────────────────────
 
 df7 <- function() data.frame(Lab = "x", A = "1", B = "2", C = "3",
