@@ -3835,7 +3835,9 @@ plan_style <- function(.plan, border = NULL, align_count_pct = NULL,
 #'       differs from the percentages' denominator is a total by group.
 #'       What cannot be read prints `NA`, with one warning that says why.}
 #'     \item{`list(n = "page")`, `list(n = "table")`}{for pages split by a
-#'       group value ([plan_paginate_group()]): each page's own population
+#'       group value ([plan_paginate_group()], or [plan_paginate_rows()] with
+#'       one `page_by` key, every page cut from a value included): each
+#'       page's own population
 #'       (the ARD rows carrying the page key), or the analysis set's (the
 #'       rows without it).  `list(n = "page", N = "table")` gives both, as
 #'       `{n}` and `{N}`.  `n = TRUE` reads the page's, then the table's,
@@ -6580,6 +6582,10 @@ plan_header_tokens <- function(.plan) {
   raw <- .ard_first_seen(plan$data[[src]])
   value <- lapply(page_names, function(nm) {
     if (nm %in% raw) return(nm)
+    # a value cut into several pages ("ALT...1"): its name less the tail,
+    # so "ALT2...1" is never read as "ALT" (#1211)
+    b <- .page_name_base(nm)
+    if (b %in% raw) return(b)
     hit <- raw[startsWith(nm, raw)]
     if (length(hit)) hit[which.max(nchar(hit))] else NULL
   })
@@ -6718,10 +6724,15 @@ plan_header_tokens <- function(.plan) {
 }
 
 # The data's column that a page split by a group value is split on
-# (plan_paginate_group()), or NULL when the pages are not split so.
+# (plan_paginate_group(), or plan_paginate_rows(page_by = ) with one key,
+# #1211), or NULL when the pages are not split so.
 .plan_page_col <- function(plan) {
   gcol <- .plan_page_group_key(plan)
-  if (is.null(gcol)) return(NULL)
+  if (is.null(gcol)) {
+    pb <- .plan_merge(.plan_of(plan, "pages"))$page_by
+    if (length(pb) != 1L) return(NULL)
+    gcol <- pb
+  }
   r <- plan$roles$rows
   src <- if (!is.null(names(r)) && gcol %in% names(r)) r[[gcol]] else gcol
   if (!is.character(src) || length(src) != 1L ||
@@ -6736,7 +6747,8 @@ plan_header_tokens <- function(.plan) {
 #' Which numbers the ARD states for `{n}`, before choosing one: a GUI that
 #' asks "what does the header's `{n}` count?" shows each choice with its
 #' values.  A table whose pages are split by a group value (a lab
-#' parameter, with [plan_paginate_group()]) has two:
+#' parameter, with [plan_paginate_group()], or [plan_paginate_rows()] with
+#' one `page_by` key) has two:
 #'
 #' * `scope = "page"`: each page's own -- the rows carrying the page's key
 #'   (the subjects with that test), what `plan_col_header(values = list(n =
