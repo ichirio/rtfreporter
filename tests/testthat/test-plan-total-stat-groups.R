@@ -11,7 +11,7 @@
   st
 }
 
-test_that("FT-PL1212-1 [FR-PL1012]: (#1212) plan_total() with .stat_group as a column key: a Total column per group, at its position, over = and three groups", {
+test_that("FT-PL1212-1 [FR-PL1013]: (#1212) plan_total() with .stat_group as a column key: a Total column per group, at its position, over = and three groups", {
   run <- function(cols, groups, ...) {
     st <- .tsg_ard(unname(unlist(groups)))
     cells <- c(list(categorical = sprintf("{%s}", groups[[1L]])),
