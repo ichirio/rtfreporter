@@ -10,7 +10,8 @@ plan_empty(
   when = NULL,
   position = NULL,
   footnote = NULL,
-  border_top = NULL
+  border_top = NULL,
+  align = NULL
 )
 }
 \arguments{
@@ -50,6 +51,11 @@ after any \code{\link[=plan_footnotes]{plan_footnotes()}}; \code{NULL} (default)
 only (a table that is not empty is unchanged).  Left out (\code{NULL}): a rule when the sentence stands alone
 (\code{position = "replace"}, or no other row: a listing of no record), or
 what an earlier \code{plan_empty()} said; \code{TRUE} always; \code{FALSE} never.}
+
+\item{align}{The sentence's alignment in its one cell across the table
+when it stands alone: \code{"left"}, \code{"center"} or \code{"right"}.  Left out
+(\code{NULL}): \code{"center"}, or what an earlier \code{plan_empty()} said.  Beside
+other rows the sentence is in the label column, aligned as it is.}
 }
 \value{
 The plan, with one more layer.

@@ -267,7 +267,7 @@
   empty = list(defaults = function(m) c(
                  if (!isTRUE(m$.no_text)) list(text = "No subjects met the criteria."),
                  list(when = "auto", position = "last", .no_text = FALSE)),
-               order = c("text", "when", "position", "footnote", ".no_text")),
+               order = c("text", "when", "position", "footnote", "border_top", "align", ".no_text")),
   sort  = list(defaults = function(m) list(.keep = TRUE),
                order = c("sort", "sort_stat", ".keep")),
   # `.keep` is plan_paginate_group()'s; plan_row_group() shares the kind
@@ -1231,7 +1231,7 @@ print.table_plan <- function(x, ...) {
 #' * `plan_paginate_group(col, keep, heading, heading_at)`: a page per value. Goes to [as_rtftables()]: `split = "by_value"`, `group_col`; `keep = FALSE` adds it to `drop_cols`; `heading` names each page from a template (`{value}`, `{n}`), the name `rtf_tables(auto_section = TRUE)` prints; `heading_at` says where it prints (`"section"`, `"title"`, `"none"`): the default of `rtf_tables(auto_section = , auto_title = )`.
 #' * `plan_row_group(mode, collapse, group_col)`: groups down the body. Goes to [as_rtftables()]: `group_by`, `collapse_repeats`, `group_col` (a finished table).
 #' * `plan_hide(...)`: columns not printed. Goes to [as_rtftables()]: `drop_cols`.
-#' * `plan_empty(text, when, position, footnote)`: a table of no events: one row saying so (`"No subjects met the criteria."`), and a footnote, only when the table has no row or its overall row is 0.
+#' * `plan_empty(text, when, position, footnote, border_top, align)`: a table of no events: one row saying so (`"No subjects met the criteria."`), and a footnote, only when the table has no row or its overall row is 0.
 #' * `plan_blanks(where, first, last, counted)`: blank rows. Goes to [as_rtftables()]: `blank_rows`, `blank_row_first`, `blank_row_end`, `count_blank_rows`; a listing's `where = "records"` / `"none"` is [listing_spec()]'s `blank_row = TRUE` / `FALSE`.
 #' * `plan_paginate_rows(max_rows, split, break_before, min_group_rows, cont_label, page_by, heading, heading_at, na_label)`: the row budget, inside the BY pages. Goes to [as_rtftables()]: `max_rows`, `split`, `split_rows`, `min_group_rows`, `cont_label`, `page_by`; `heading` and `heading_at` name each BY page, and say where the name prints, as `plan_paginate_group()`'s do; `na_label` is the text a blank BY value prints as.
 #' * `plan_paginate_cols(at, cut_by, every, keep, col_header, fit, allow_span_break, order)`: column blocks. Goes to [paginate_cols()], whose arguments have the same names.
@@ -3242,6 +3242,10 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #'   only (a table that is not empty is unchanged).  Left out (`NULL`): a rule when the sentence stands alone
 #'   (`position = "replace"`, or no other row: a listing of no record), or
 #'   what an earlier `plan_empty()` said; `TRUE` always; `FALSE` never.
+#' @param align The sentence's alignment in its one cell across the table
+#'   when it stands alone: `"left"`, `"center"` or `"right"`.  Left out
+#'   (`NULL`): `"center"`, or what an earlier `plan_empty()` said.  Beside
+#'   other rows the sentence is in the label column, aligned as it is.
 #'
 #' @return The plan, with one more layer.
 #' @family plan verbs
@@ -3278,7 +3282,7 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #' @export
 plan_empty <- function(.plan, text = "No subjects met the criteria.",
                        when = NULL, position = NULL, footnote = NULL,
-                       border_top = NULL) {
+                       border_top = NULL, align = NULL) {
   # left out, each is an earlier call's value or its default, applied
   # where the layers are resolved (.plan_resolve()).  `text` keeps its
   # default in the signature, because NULL there means "no row".
@@ -3295,9 +3299,14 @@ plan_empty <- function(.plan, text = "No subjects met the criteria.",
                                is.na(border_top))) {
     .ard_stop("plan_empty(border_top = ) is TRUE, FALSE, or NULL for when the sentence stands alone.")
   }
+  if (!is.null(align)) {
+    if (!is.character(align) || length(align) != 1L || !align %in% c("left", "center", "right")) {
+      .ard_stop("plan_empty(align = ) is \"left\", \"center\" or \"right\", or NULL (centred).")
+    }
+  }
   .plan_layer(.plan, "empty", list(text = if (given) text, when = when,
                                    position = position, footnote = footnote,
-                                   border_top = border_top,
+                                   border_top = border_top, align = align,
                                    .no_text = if (given) is.null(text)))
 }
 
@@ -4876,6 +4885,8 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     if (alone) {
       cs <- pg$cell_styles %||% vector("list", nrow(d))
       cs[[r]] <- c(cs[[r]] %||% list(), list(span_row = TRUE))
+      # (SR1276) its one cell centred across the table by default
+      cs[[r]]$align <- e$align %||% "center"
       # below another row (a label or page_by row): the rule the span draws
       if (bt && r > 1L) cs[[r]]$span_border <- rtf_border(top = TRUE)
       pg$cell_styles <- cs

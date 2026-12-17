@@ -168,3 +168,18 @@ test_that("FT-PL1208-6 [FR-PL1010]: (SR1267, SR1269) the sentence alone has no c
   expect_true(hdr(.bt_rows(.bt_plan())))
   expect_true(hdr(.bt_rows(.bt_plan(.bt_ard(c(1, 0)), position = "replace"))))
 })
+
+test_that("FT-PL1208-7 [FR-PL1011]: (SR1276) the sentence alone is centred by default; align = sets it; beside other rows as before", {
+  # the sentence's own cell: its alignment word before the text
+  qc <- function(rows) grepl("\\qc\\li0\\ri0 None.", rows[.bt_at(rows)], fixed = TRUE)
+  expect_true(qc(.bt_rows(.bt_plan(position = "replace"))))
+  none <- data.frame(USUBJID = character(), AETERM = character())
+  expect_true(qc(.bt_rows(table_plan(none) |> plan_listing(listing_col("USUBJID"), listing_col("AETERM")) |>
+                            plan_empty("None."))))
+  r <- .bt_rows(.bt_plan(position = "replace", align = "left"))
+  expect_false(qc(r))
+  expect_true(grepl("\\ql\\li0\\ri0 None.", r[.bt_at(r)], fixed = TRUE))
+  # position last: the label column's own alignment
+  expect_false(qc(.bt_rows(.bt_plan())))
+  expect_error(plan_empty(.bt_plan(), align = "middle"), "plan_empty(align = )", fixed = TRUE)
+})
