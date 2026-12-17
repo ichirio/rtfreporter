@@ -9,7 +9,9 @@ plan_empty(
   text = "No subjects met the criteria.",
   when = NULL,
   position = NULL,
-  footnote = NULL
+  footnote = NULL,
+  border_top = NULL,
+  align = NULL
 )
 }
 \arguments{
@@ -34,12 +36,26 @@ table with no such count is not empty.  Not part of \code{"auto"}.}
 }}
 
 \item{position}{Where the row goes: \code{"last"} (after the rows: the
-overall row's 0 stays), \code{"first"} or \code{"replace"} (the row alone:
-the column headers and the sentence).
+overall row's 0 stays), \code{"first"} or \code{"replace"} (the row alone).
+A sentence that stands alone (\code{"replace"}, or no other row: a listing
+of no record) is the table with no column header: a rule under the
+titles and the sentence, one cell across the table's columns, so every
+empty table looks the same; titles, footnotes, page header and footer
+stay.  Beside other rows it is in the label column, under the header.
 Left out (\code{NULL}): \code{"last"}, or what an earlier \code{plan_empty()} said.}
 
 \item{footnote}{A line added to the table's footnotes when it is empty,
 after any \code{\link[=plan_footnotes]{plan_footnotes()}}; \code{NULL} (default) none.}
+
+\item{border_top}{A rule on top of the sentence's row, on an empty table
+only (a table that is not empty is unchanged).  Left out (\code{NULL}): a rule when the sentence stands alone
+(\code{position = "replace"}, or no other row: a listing of no record), or
+what an earlier \code{plan_empty()} said; \code{TRUE} always; \code{FALSE} never.}
+
+\item{align}{The sentence's alignment in its one cell across the table
+when it stands alone: \code{"left"}, \code{"center"} or \code{"right"}.  Left out
+(\code{NULL}): \code{"center"}, or what an earlier \code{plan_empty()} said.  Beside
+other rows the sentence is in the label column, aligned as it is.}
 }
 \value{
 The plan, with one more layer.
