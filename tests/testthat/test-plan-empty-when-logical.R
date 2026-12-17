@@ -15,7 +15,7 @@
     plan_empty(...)
 }
 
-test_that("FT-PLWHEN-1 [FR-PL1012]: when = TRUE is empty whatever the counts; FALSE never, even with all counts 0", {
+test_that("FT-PL1210-1 [FR-PL1012]: when = TRUE is empty whatever the counts; FALSE never, even with all counts 0", {
   # counts not 0, when = TRUE: the sentence alone, as with all_zero
   yes <- .wl_plan(.wl_ard(c(1, 2)), text = "None.", when = TRUE, position = "replace")
   tab <- plan_apply(yes, "table")
@@ -33,7 +33,7 @@ test_that("FT-PLWHEN-1 [FR-PL1012]: when = TRUE is empty whatever the counts; FA
   expect_false(plan_is_empty(no))
 })
 
-test_that("FT-PLWHEN-2 [FR-PL1012]: a listing takes when = TRUE / FALSE; NA or two values stop", {
+test_that("FT-PL1210-2 [FR-PL1012]: a listing takes when = TRUE / FALSE; NA or two values stop", {
   d <- data.frame(USUBJID = character(), AEDECOD = character(), stringsAsFactors = FALSE)
   lst <- function(x, when) {
     table_plan(x) |>
