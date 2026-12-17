@@ -33,6 +33,12 @@ is 0 in every column.}
 column: the \code{n} of the categorical rows and the \code{N} of the
 continuous ones (a summary table, which has no overall row).  A
 table with no such count is not empty.  Not part of \code{"auto"}.}
+\item{\code{TRUE} or \code{FALSE}}{the caller's own judgment, made from
+what the table does not show (such as the number of subjects with
+a record, which the caller keeps out of the table): \code{TRUE} the
+table or listing is empty, whatever its rows; \code{FALSE} it is never
+empty, even with no body row (no sentence, no footnote).  One
+value; \code{NA} or several stop.}
 }}
 
 \item{position}{Where the row goes: \code{"last"} (after the rows: the

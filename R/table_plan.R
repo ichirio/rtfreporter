@@ -3227,6 +3227,12 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #'       column: the `n` of the categorical rows and the `N` of the
 #'       continuous ones (a summary table, which has no overall row).  A
 #'       table with no such count is not empty.  Not part of `"auto"`.}
+#'     \item{`TRUE` or `FALSE`}{the caller's own judgment, made from
+#'       what the table does not show (such as the number of subjects with
+#'       a record, which the caller keeps out of the table): `TRUE` the
+#'       table or listing is empty, whatever its rows; `FALSE` it is never
+#'       empty, even with no body row (no sentence, no footnote).  One
+#'       value; `NA` or several stop.}
 #'   }
 #' @param position Where the row goes: `"last"` (after the rows: the
 #'   overall row's 0 stays), `"first"` or `"replace"` (the row alone).
@@ -3286,7 +3292,17 @@ plan_empty <- function(.plan, text = "No subjects met the criteria.",
   # left out, each is an earlier call's value or its default, applied
   # where the layers are resolved (.plan_resolve()).  `text` keeps its
   # default in the signature, because NULL there means "no row".
-  if (!is.null(when)) when <- match.arg(when, c("auto", "no_rows", "overall_zero", "all_zero"))
+  # (TRUE or FALSE: the caller has judged, from what the table does not
+  # show -- a count of the records -- whether the table is empty)
+  if (is.logical(when)) {
+    if (length(when) != 1L || is.na(when)) {
+      .ard_stop(paste0("plan_empty(when = ) is \"auto\", \"no_rows\", \"overall_zero\", ",
+                       "\"all_zero\", or one TRUE or FALSE (the caller's judgment), not NA ",
+                       "or several values."))
+    }
+  } else if (!is.null(when)) {
+    when <- match.arg(when, c("auto", "no_rows", "overall_zero", "all_zero"))
+  }
   if (!is.null(position)) position <- match.arg(position, c("last", "first", "replace"))
   given <- !missing(text)
   if (!is.null(text) && (!is.character(text) || length(text) != 1L || is.na(text))) {
@@ -4825,8 +4841,9 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # no row but the overall row (plan_filter() keeps it)
   ov_labels <- unique(as.character(data$.label[is_ov]))
   none <- !any(!as.character(tbl[[lcol]]) %in% ov_labels)
-  empty <- switch(e$when %||% "auto", no_rows = none, overall_zero = zero,
-                  all_zero = none || .plan_all_zero(data), none || zero)
+  empty <- if (is.logical(e$when)) e$when else
+    switch(e$when %||% "auto", no_rows = none, overall_zero = zero,
+           all_zero = none || .plan_all_zero(data), none || zero)
   plan$cache$empty <- isTRUE(empty)
   # the sentence alone: plan_empty(border_top = NULL)'s rule
   plan$cache$empty_alone <- identical(e$position, "replace") || !nrow(tbl)
@@ -4943,7 +4960,8 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
 # "overall_zero", which is an ARD's) gets its sentence as one row, in its
 # first column; the other cells blank.  Remembered for the footnote.
 .plan_empty_listing <- function(plan, d, e) {
-  empty <- nrow(d) == 0L && !identical(e$when, "overall_zero")
+  empty <- if (is.logical(e$when)) e$when else
+    nrow(d) == 0L && !identical(e$when, "overall_zero")
   plan$cache$empty <- isTRUE(empty)
   plan$cache$empty_alone <- TRUE
   if (!empty || isTRUE(e$.no_text) || is.null(e$text)) return(d)
