@@ -273,8 +273,7 @@
 #' @param read_meta Controls metadata extraction from the source table:
 #'   \describe{
 #'     \item{`TRUE`}{(default) read everything in the table above.}
-#'     \item{`FALSE`}{use only the rendered body -- equivalent to the old
-#'       `paginate()`.  `NULL` is the same.}
+#'     \item{`FALSE`}{use only the rendered body.  `NULL` is the same.}
 #'     \item{a character vector}{of tokens, by source below.}
 #'   }
 #'   Anything else (`NA`, a number, two logicals, a token `NA`) is an
@@ -567,8 +566,7 @@
 #'   row), the whole group is moved to the next page; and a cut inside a group
 #'   is pulled back so at least `min_group_rows` of its rows go on to the next
 #'   page.  This prevents a lone group header being stranded at the foot of a
-#'   page with none (or too few) of its members.  Set to `0` to disable (the
-#'   previous behaviour).
+#'   page with none (or too few) of its members.  Set to `0` to disable.
 #' @param count_blank_rows Logical (default `FALSE`).  What `max_rows` counts.
 #'   \describe{
 #'     \item{`TRUE`}{`max_rows` is the number of rows the page **prints**:
@@ -617,7 +615,7 @@
 #'   what each one does, and the contract in `?fmt_right_align` for writing
 #'   your own.
 #' @param na Text to print for a **missing value** (default `""`, an empty
-#'   cell -- the previous behaviour).
+#'   cell).
 #'   \describe{
 #'     \item{Where}{Applied to every column, the row-label column included,
 #'       and **independently of `align_count_pct` / `cell_format`** -- those
@@ -1723,7 +1721,7 @@ as_rtftables.default <- function(x,
 #'
 #' my_header <- rtf_header(rows = list(c(l = "Study XYZ-001")))
 #' doc <- rtf_document() |>
-#'   rtf_section(secinfo = list(header = my_header)) |>
+#'   rtf_section(header = my_header) |>
 #'   rtf_tables(sections, auto_section = TRUE)
 #'
 #' @export

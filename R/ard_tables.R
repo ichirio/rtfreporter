@@ -1383,7 +1383,7 @@ print.cell_rows <- function(x, ...) {
 #'
 #' An ARD carries more than the table's body: the denominator behind every
 #' percentage, the subject count per arm, a total the author computed
-#' themselves.  Those belong in the **column header** (`Placebo\\nN = 86`) or in
+#' themselves.  Those belong in the **column header** (`Placebo\nN = 86`) or in
 #' an overall row, not in a body cell, so [widen_ard()] puts them nowhere.
 #' `pull_ard()` reads one out, keyed exactly like the spread columns --
 #' `"Placebo____F"` for a crossed header -- ready to paste into a `col_header`.
@@ -1431,7 +1431,7 @@ print.cell_rows <- function(x, ...) {
 #'   ard <- cards::ard_stack(adsl, .by = TRT,
 #'                           cards::ard_summary(variables = AGE))
 #'   n <- pull_ard(ard, cols = "TRT")            # the denominator, per arm
-#'   paste0(names(n), "\\nN = ", n)
+#'   paste0(names(n), "\nN = ", n)
 #' }
 #' @seealso [list_ard_keys()], which lists every statistic an ARD carries;
 #'   [widen_ard()]

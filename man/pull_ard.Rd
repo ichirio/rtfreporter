@@ -41,7 +41,7 @@ A named vector, one element per column key.
 \description{
 An ARD carries more than the table's body: the denominator behind every
 percentage, the subject count per arm, a total the author computed
-themselves.  Those belong in the \strong{column header} (\verb{Placebo\\\\nN = 86}) or in
+themselves.  Those belong in the \strong{column header} (\verb{Placebo\\nN = 86}) or in
 an overall row, not in a body cell, so \code{\link[=widen_ard]{widen_ard()}} puts them nowhere.
 \code{pull_ard()} reads one out, keyed exactly like the spread columns --
 \code{"Placebo____F"} for a crossed header -- ready to paste into a \code{col_header}.
@@ -76,7 +76,7 @@ if (requireNamespace("cards", quietly = TRUE)) {
   ard <- cards::ard_stack(adsl, .by = TRT,
                           cards::ard_summary(variables = AGE))
   n <- pull_ard(ard, cols = "TRT")            # the denominator, per arm
-  paste0(names(n), "\\\\nN = ", n)
+  paste0(names(n), "\nN = ", n)
 }
 }
 \seealso{

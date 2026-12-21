@@ -59,7 +59,7 @@ names(sections)            # "Demographics" "Adverse Events" ""
 
 my_header <- rtf_header(rows = list(c(l = "Study XYZ-001")))
 doc <- rtf_document() |>
-  rtf_section(secinfo = list(header = my_header)) |>
+  rtf_section(header = my_header) |>
   rtf_tables(sections, auto_section = TRUE)
 
 }
