@@ -598,7 +598,10 @@
 #'   renamed `c(new = old)`.  The order of its values across the table is
 #'   the ARD's (a factor's levels) unless `plan_levels(<key> = c(...))`
 #'   says otherwise.  Left out when the ARD has no group to spread (one
-#'   arm): one column, `All` (see [widen_ard()]).
+#'   arm): one column, `All` (see [widen_ard()]).  On data with no row
+#'   (an ARD of no record), a `cols` or `rows` key that is a plain name
+#'   and no column of the data is made empty, so [plan_empty()] prints
+#'   its sentence: a misspelled key is not caught then.
 #' @param rows The keys that go **down** it, likewise.  Left out, the
 #'   analysis variable is used (as `group`).
 #'   \describe{
@@ -747,7 +750,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       "and names the\n  hierarchy levels -- which is what `rows` ",
       "and `label` then point at."))
   }
-  .plan_check_roles(data, roles)
+  data <- .plan_check_roles(data, roles)
   p <- structure(list(data = data, kind = kind, roles = roles,
                       layers = list(), records = value,
                       cache = new.env(parent = emptyenv())),
@@ -1021,7 +1024,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
 # a guarded template (`.label %in% x ~ "  {.label}"`) are not column names,
 # and `label = NA` says there is no label column at all.
 .plan_check_roles <- function(data, roles) {
-  if (!is.data.frame(data)) return(invisible(TRUE))
+  if (!is.data.frame(data)) return(data)
   # `label = c(label = c(f1, f2))`: c() names the formulas label1, label2 --
   # a chain of guards written inside a name it cannot keep
   lb <- roles[["label"]]
@@ -1038,6 +1041,10 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       paste(names(lb), collapse = ", ")))
   }
   nm <- names(data)
+  # Data with no row (an ARD of no record, rtfreporter#1215): a `cols` /
+  # `rows` key that is a plain name and no column is made, empty, so that
+  # plan_empty() prints its sentence.  A misspelled key is not caught then.
+  none <- is.data.frame(data) && nrow(data) == 0L
   for (r in c("cols", "rows", "label", "variable", "stat_name", "stat")) {
     v <- roles[[r]]
     if (is.null(v) || inherits(v, "formula")) next
@@ -1047,6 +1054,12 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
     v <- v[!is.na(v) & nzchar(v)]
     # `.stat_group` is plan_stat_groups()'s key, made when the plan runs
     miss <- setdiff(v, c(nm, ".stat_group"))
+    if (none && r %in% c("cols", "rows")) {
+      plain <- grepl("^[A-Za-z.][A-Za-z0-9._]*$", miss)
+      for (m in miss[plain]) data[[m]] <- character()
+      nm <- names(data)
+      miss <- miss[!plain]
+    }
     if (length(miss)) {
       arg <- switch(r, variable = "stat = c(variable",
                     stat_name = "stat = c(name", stat = "stat = c(value", r)
@@ -1060,7 +1073,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
         if (length(nm) > 12L) ", ..." else ""))
     }
   }
-  invisible(TRUE)
+  data
 }
 
 #' @export
@@ -1298,7 +1311,10 @@ NULL
 #' value its text on the way.  It is a layer like every verb after
 #' [table_plan()]: it merges one key at a time, so a later call adds a
 #' variable without restating the rest.  Values left out follow in the
-#' data's order.
+#' data's order.  On a records plan (`table_plan(value = )`) a value named
+#' for a column key that no record has is an empty column in its place, said
+#' in one message (a misspelt value shows there); a row key's, a page's
+#' included, makes no row and no page.
 #'
 #' @param .plan A [table_plan()].
 #' @param ... One entry per column or analysis variable, named by it; the
@@ -1352,6 +1368,16 @@ NULL
 #'               variable = c(SEX = "Sex", AGE = "Age (years)"),
 #'               SEX = c(F = "Female", M = "Male", U = "Unknown"),
 #'               .drop_empty = "SEX") |>
+#'   plan_apply("table")
+#'
+#' # A records plan: the visits of the code list, "Week 2" an empty column
+#' recs <- data.frame(USUBJID = c("01", "02", "01", "02"),
+#'                    VISIT = c("Week 1", "Week 1", "Week 4", "Week 4"),
+#'                    AVAL = c(5.1, 6.2, 5.3, 6.4))
+#' table_plan(recs, cols = "VISIT", rows = list(subject = ~ "{USUBJID}"),
+#'            value = "AVAL") |>
+#'   plan_cells(default = "{value}") |>
+#'   plan_levels(VISIT = c("Week 1", "Week 2", "Week 4")) |>
 #'   plan_apply("table")
 #' @export
 plan_levels <- function(.plan, ..., .drop_empty = NULL) {
@@ -3851,7 +3877,9 @@ plan_style <- function(.plan, border = NULL, align_count_pct = NULL,
 #'       differs from the percentages' denominator is a total by group.
 #'       What cannot be read prints `NA`, with one warning that says why.}
 #'     \item{`list(n = "page")`, `list(n = "table")`}{for pages split by a
-#'       group value ([plan_paginate_group()]): each page's own population
+#'       group value ([plan_paginate_group()], or [plan_paginate_rows()] with
+#'       one `page_by` key, every page cut from a value included): each
+#'       page's own population
 #'       (the ARD rows carrying the page key), or the analysis set's (the
 #'       rows without it).  `list(n = "page", N = "table")` gives both, as
 #'       `{n}` and `{N}`.  `n = TRUE` reads the page's, then the table's,
@@ -5089,7 +5117,10 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # no row to total, with plan_empty(): the Total column is a level of
   # plan_levels() (#1179), the table is its headers and the empty text
   if (!nrow(d) && length(.plan_resolve(plan, "empty"))) return(d)
-  cols <- as.character(unlist(plan$roles$cols, use.names = FALSE))
+  # plan_stat_groups()'s `.stat_group` is made later, in widen_ard(): no
+  # key a Total is read for, each group gets its Total column (#1212)
+  cols <- setdiff(as.character(unlist(plan$roles$cols, use.names = FALSE)),
+                  ".stat_group")
   if (!length(cols)) {
     .ard_stop("plan_total(): a Total column is read for a column key; this table has no cols.")
   }
@@ -5383,13 +5414,16 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # totals over (.plan_total_fold(), #1103, #1109) -- the data's own order
   # (the overall rows bound first) would otherwise place it
   tt <- .plan_total_spec(plan)
-  cols <- as.character(unlist(out$cols, use.names = FALSE))
+  all_cols <- as.character(unlist(out$cols, use.names = FALSE))
+  # `.stat_group` (plan_stat_groups()) is no key a Total is read for
+  # (.plan_total_rows(), #1212), but still a key under the one totalled
+  cols <- setdiff(all_cols, ".stat_group")
   if (!is.null(tt) && length(cols) && !identical(tt$direction %||% "cols", "rows")) {
     d <- plan$data
     for (key in cols[.plan_total_fold(d, cols, .plan_total_keys(plan, d, cols), tt$over)]) {
       lv <- out$levels[[key]]
       if (is.null(lv) && is.data.frame(d) && key %in% names(d) &&
-          (length(cols) > 1L || identical(tt$position, "first"))) {
+          (length(all_cols) > 1L || identical(tt$position, "first"))) {
         k <- d[[key]]
         lv <- if (is.factor(k)) levels(k) else
           .ard_first_seen(as.character(k[.plan_total_has(d, cols)]))
@@ -6598,6 +6632,10 @@ plan_header_tokens <- function(.plan) {
   raw <- .ard_first_seen(plan$data[[src]])
   value <- lapply(page_names, function(nm) {
     if (nm %in% raw) return(nm)
+    # a value cut into several pages ("ALT...1"): its name less the tail,
+    # so "ALT2...1" is never read as "ALT" (#1211)
+    b <- .page_name_base(nm)
+    if (b %in% raw) return(b)
     hit <- raw[startsWith(nm, raw)]
     if (length(hit)) hit[which.max(nchar(hit))] else NULL
   })
@@ -6736,10 +6774,15 @@ plan_header_tokens <- function(.plan) {
 }
 
 # The data's column that a page split by a group value is split on
-# (plan_paginate_group()), or NULL when the pages are not split so.
+# (plan_paginate_group(), or plan_paginate_rows(page_by = ) with one key,
+# #1211), or NULL when the pages are not split so.
 .plan_page_col <- function(plan) {
   gcol <- .plan_page_group_key(plan)
-  if (is.null(gcol)) return(NULL)
+  if (is.null(gcol)) {
+    pb <- .plan_merge(.plan_of(plan, "pages"))$page_by
+    if (length(pb) != 1L) return(NULL)
+    gcol <- pb
+  }
   r <- plan$roles$rows
   src <- if (!is.null(names(r)) && gcol %in% names(r)) r[[gcol]] else gcol
   if (!is.character(src) || length(src) != 1L ||
@@ -6754,7 +6797,8 @@ plan_header_tokens <- function(.plan) {
 #' Which numbers the ARD states for `{n}`, before choosing one: a GUI that
 #' asks "what does the header's `{n}` count?" shows each choice with its
 #' values.  A table whose pages are split by a group value (a lab
-#' parameter, with [plan_paginate_group()]) has two:
+#' parameter, with [plan_paginate_group()], or [plan_paginate_rows()] with
+#' one `page_by` key) has two:
 #'
 #' * `scope = "page"`: each page's own -- the rows carrying the page's key
 #'   (the subjects with that test), what `plan_col_header(values = list(n =

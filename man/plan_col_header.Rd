@@ -54,7 +54,9 @@ construction or that two variables agree on.  So a header N that
 differs from the percentages' denominator is a total by group.
 What cannot be read prints \code{NA}, with one warning that says why.}
 \item{\code{list(n = "page")}, \code{list(n = "table")}}{for pages split by a
-group value (\code{\link[=plan_paginate_group]{plan_paginate_group()}}): each page's own population
+group value (\code{\link[=plan_paginate_group]{plan_paginate_group()}}, or \code{\link[=plan_paginate_rows]{plan_paginate_rows()}} with
+one \code{page_by} key, every page cut from a value included): each
+page's own population
 (the ARD rows carrying the page key), or the analysis set's (the
 rows without it).  \code{list(n = "page", N = "table")} gives both, as
 \code{{n}} and \code{{N}}.  \code{n = TRUE} reads the page's, then the table's,
