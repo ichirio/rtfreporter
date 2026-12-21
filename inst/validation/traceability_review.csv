@@ -811,6 +811,7 @@
 "FT-PL1204-2","FR-PL1015","asserts","a misspelt level: expect_length(msgs, 1L) | expect_match(msgs, 'VISIT: ""Week 3"" (an empty column)', fixed = TRUE) | expect_no_warning(plan_apply(p, ""table""))","yes"
 "FT-PL1204-3","FR-PL1015","asserts","a page key hidden by plan_hide(): expect_identical(names(pg), c(""ALT"", ""AST"")) | expect_match(msgs, 'PARAMCD: ""ALP"" (no row, no page)', fixed = TRUE)","yes"
 "FT-PL1204-4","FR-PL1015","asserts","plan_append(): expect_identical(names(t), c(""label"", ""TMAX"", ""CMAX"", ""LAMZ"", ""AUC"", "".part""))","yes"
+"FT-PL1215-1","FR-PL1016","asserts","0-row ARD, no TRT01A: expect_true(any(... == ""No subject had a record."")) | with rows: expect_error(""no column .TRT01A. in the data"") | 0 rows, cols = ""{TRT01A}"": expect_error(""no column ..."")","yes"
 "FT-PL108","FR-IX200","asserts","want <- tab(base |> plan_levels(SEX = c(""M"", ""F"")) |> plan_labels(SEX = c(M = ""Men"", F = ""Female""))) | expect_identical(tab(base |> plan_levels(SEX = c(M = ""Male"", F = ""Female"")) |> plan_labels(SEX = c(M = ""Men""))), want) | expect_identi...","yes"
 "FT-PL153","FR-IX200","asserts","expect_identical(names(vc_tab(vc_plan() |> plan_levels(TRT = c(B = ""Drug"", A = ""Placebo"")) |> | plan_labels(TRT = c(A = ""Pbo"")))), want) | expect_identical(names(vc_tab(vc_plan() |> plan_labels(TRT = c(A = ""Pbo"")) |> | plan_levels(TRT = ...","yes"
 "FT-IX3001","FR-IX201","part","expect_identical(with_fmt$A, ""12.3"") | expect_identical(with_fmt$B, ""15.7"")","yes"

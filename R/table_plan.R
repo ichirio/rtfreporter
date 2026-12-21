@@ -598,7 +598,10 @@
 #'   renamed `c(new = old)`.  The order of its values across the table is
 #'   the ARD's (a factor's levels) unless `plan_levels(<key> = c(...))`
 #'   says otherwise.  Left out when the ARD has no group to spread (one
-#'   arm): one column, `All` (see [widen_ard()]).
+#'   arm): one column, `All` (see [widen_ard()]).  On data with no row
+#'   (an ARD of no record), a `cols` or `rows` key that is a plain name
+#'   and no column of the data is made empty, so [plan_empty()] prints
+#'   its sentence: a misspelled key is not caught then.
 #' @param rows The keys that go **down** it, likewise.  Left out, the
 #'   analysis variable is used (as `group`).
 #'   \describe{
@@ -747,7 +750,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       "and names the\n  hierarchy levels -- which is what `rows` ",
       "and `label` then point at."))
   }
-  .plan_check_roles(data, roles)
+  data <- .plan_check_roles(data, roles)
   p <- structure(list(data = data, kind = kind, roles = roles,
                       layers = list(), records = value,
                       cache = new.env(parent = emptyenv())),
@@ -1021,7 +1024,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
 # a guarded template (`.label %in% x ~ "  {.label}"`) are not column names,
 # and `label = NA` says there is no label column at all.
 .plan_check_roles <- function(data, roles) {
-  if (!is.data.frame(data)) return(invisible(TRUE))
+  if (!is.data.frame(data)) return(data)
   # `label = c(label = c(f1, f2))`: c() names the formulas label1, label2 --
   # a chain of guards written inside a name it cannot keep
   lb <- roles[["label"]]
@@ -1038,6 +1041,10 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       paste(names(lb), collapse = ", ")))
   }
   nm <- names(data)
+  # Data with no row (an ARD of no record, rtfreporter#1215): a `cols` /
+  # `rows` key that is a plain name and no column is made, empty, so that
+  # plan_empty() prints its sentence.  A misspelled key is not caught then.
+  none <- is.data.frame(data) && nrow(data) == 0L
   for (r in c("cols", "rows", "label", "variable", "stat_name", "stat")) {
     v <- roles[[r]]
     if (is.null(v) || inherits(v, "formula")) next
@@ -1047,6 +1054,12 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
     v <- v[!is.na(v) & nzchar(v)]
     # `.stat_group` is plan_stat_groups()'s key, made when the plan runs
     miss <- setdiff(v, c(nm, ".stat_group"))
+    if (none && r %in% c("cols", "rows")) {
+      plain <- grepl("^[A-Za-z.][A-Za-z0-9._]*$", miss)
+      for (m in miss[plain]) data[[m]] <- character()
+      nm <- names(data)
+      miss <- miss[!plain]
+    }
     if (length(miss)) {
       arg <- switch(r, variable = "stat = c(variable",
                     stat_name = "stat = c(name", stat = "stat = c(value", r)
@@ -1060,7 +1073,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
         if (length(nm) > 12L) ", ..." else ""))
     }
   }
-  invisible(TRUE)
+  data
 }
 
 #' @export
