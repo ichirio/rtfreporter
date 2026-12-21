@@ -1487,6 +1487,13 @@ as_rtftables.default <- function(x,
       if (!is.null(pmeta) && !is.null(rt$data)) {
         attr(rt$data, "rtf_paginate_meta") <- pmeta
       }
+      # A page cut at `max_rows` is full: a page band that wraps may push its
+      # last rows onto an extra page (#1207, .band_wrap_message())
+      if (!is.null(max_rows) &&
+          !(is.character(split_mode) && split_mode %in% c("none", "rows"))) {
+        counted <- nrow(pg) + if (isTRUE(count_blank_rows)) length(blank_attr) else 0L
+        if (counted >= max_rows) attr(rt, "rtf_page_full") <- TRUE
+      }
       if (!is.null(titles_block))    attr(rt, "rtf_titles")    <- titles_block
       if (!is.null(footnotes_block)) attr(rt, "rtf_footnotes") <- footnotes_block
       rt
