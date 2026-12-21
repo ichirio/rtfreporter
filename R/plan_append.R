@@ -281,6 +281,13 @@ plan_append <- function(.plan, part, name = NULL, absent = c("error", "skip")) {
   indent <- stub$indent %||% 4L
   parts <- c(list(list(plan = parent, name = "part1", absent = "error", first = TRUE)),
               lapply(decls, function(d) c(d, list(first = FALSE))))
+  # With plan_empty(), a part whose data has no row (the summary of no
+  # record) adds no row, as a table of no record has none: the first
+  # plan's sentence stands for the whole.
+  if (length(.plan_of(parent, "empty"))) {
+    parts <- Filter(function(l) isTRUE(l$first) ||
+                      !(is.data.frame(l$plan$data) && !nrow(l$plan$data)), parts)
+  }
   parts <- lapply(parts, function(l) .plan_append_part(l, parent, pg, lbl, indent))
   if (identical(stage, "input")) return(parts[[1L]]$input)
 
@@ -398,6 +405,14 @@ plan_append <- function(.plan, part, name = NULL, absent = c("error", "skip")) {
   own <- .plan_resolve(l$plan, "stub")
   keys <- own$vars %||% c(.plan_row_keys(p), .plan_label_name(p))
   keys <- setdiff(intersect(keys, names(tbl)), c(pg, .plan_hidden_by_verb(p), .plan_hidden(p, tbl)))
+  # plan_empty()'s sentence alone: its row keys have no value, so only the
+  # label (the sentence) is folded
+  if (isTRUE(p$cache$empty) && isTRUE(p$cache$empty_alone)) {
+    lab <- intersect(c(.plan_label_name(p), "label"), names(tbl))[1L]
+    lab <- lab[!is.na(lab)]
+    tbl <- tbl[setdiff(names(tbl), setdiff(keys, lab))]
+    keys <- lab
+  }
   gone <- setdiff(c(.plan_hidden_by_verb(p), .plan_hidden(p, tbl)), c(pg, keys))
   if (length(gone)) tbl <- tbl[setdiff(names(tbl), gone)]
   na <- .plan_merge(.plan_of(p, "cell_options"))$na %||% ""
@@ -420,7 +435,8 @@ plan_append <- function(.plan, part, name = NULL, absent = c("error", "skip")) {
     f$.src <- src
     f
   }
-  gkey <- if (length(pg)) do.call(paste, c(lapply(pg, function(k) as.character(tbl[[k]])), sep = "")) else rep("", nrow(tbl))
+  gkey <- if (length(pg)) do.call(paste, c(lapply(pg, function(k) as.character(tbl[[k]])), sep = "
+")) else rep("", nrow(tbl))
   pieces <- lapply(.ard_first_seen(gkey), function(g) {
     rows <- which(gkey == g)
     fold(tbl[rows, , drop = FALSE], rows)
@@ -546,7 +562,7 @@ plan_append <- function(.plan, part, name = NULL, absent = c("error", "skip")) {
   keep <- Filter(function(d) d$kind %in% c("header", "columns", "pages", "colpages",
                                              "titles", "footnotes", "after", "restyle",
                                              "style", "blanks", "group", "hide",
-                                             "cell_options"), parent$layers)
+                                             "cell_options", "empty"), parent$layers)
   keep <- lapply(keep, function(d) {
     if (identical(d$kind, "blanks") && identical(d$fields$blank_rows, "between_parts")) {
       d$fields$blank_rows <- NULL
@@ -575,5 +591,8 @@ plan_append <- function(.plan, part, name = NULL, absent = c("error", "skip")) {
   if (!is.null(styles)) whole$cache$cell_styles <- styles
   whole$cache$n_plan <- parent
   whole$cache$parted <- TRUE
+  # the first plan's plan_empty() judgment: the sentence alone has no
+  # column header on the whole either, and its footnote is the whole's
+  for (nm in c("empty", "empty_alone")) whole$cache[[nm]] <- parent$cache[[nm]]
   whole
 }
