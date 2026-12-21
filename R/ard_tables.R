@@ -2802,8 +2802,16 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
   # no cell reads; this is the caller's own word.
   # A records plan's column key is the exception (#1204): there each level
   # `levels` names is a column, an empty one where no record has it.
-  if (length(levels)) {
-    .ard_levels_absent_note(d, levels, labels, empty_cols = if (one_record)
+  # plan_compare(by = )'s levels name its columns when the ARD has no
+  # comparison record (#1181), so they are no absent value then.
+  lv_note <- levels
+  cby <- if (is.list(compare)) compare$by
+  if (is.character(cby) && length(cby) == 1L && cby %in% names(lv_note) &&
+      (!cby %in% names(d) || all(is.na(d[[cby]])))) {
+    lv_note[[cby]] <- NULL
+  }
+  if (length(lv_note)) {
+    .ard_levels_absent_note(d, lv_note, labels, empty_cols = if (one_record)
       setdiff(c(names(cols), as.character(unlist(cols, use.names = FALSE)), ""), c("", ".stat_group")))
   }
 
@@ -3470,6 +3478,12 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
                                  n_id = length(id_cols))
     out <- placed$out
     ignored <- .ard_ignored_bind(ignored, placed$ignored)
+  } else if (!is.null(compare)) {
+    # no comparison record: the columns plan_compare() names, empty, as on
+    # a table of no row (#1181), so a header over them resolves
+    out <- .ard_compare_bind(out, .ard_compare_empty(compare, levels, sep, na,
+                                                     nrow(out), names(out)),
+                             compare, length(id_cols))
   }
   if (drop_label && !is.null(label_out)) out[[label_out]] <- NULL
   rownames(out) <- NULL
@@ -3747,6 +3761,15 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
   }
   vals[is.na(vals)] <- na
   vdf <- as.data.frame(vals, stringsAsFactors = FALSE, check.names = FALSE)
+  list(out = .ard_compare_bind(out, vdf, spec, n_id),
+       ignored = .ard_tally(cmp[unused, , drop = FALSE],
+                            "a comparison record no row or column takes"))
+}
+
+# plan_compare()'s columns `vdf` beside the table `out`: last, or first
+# after its `n_id` row-key and label columns.
+.ard_compare_bind <- function(out, vdf, spec, n_id) {
+  if (!ncol(vdf)) return(out)
   helper <- intersect(".sort_stat", names(out))
   body <- out[, setdiff(names(out), helper), drop = FALSE]
   res <- if (identical(spec$position, "first")) {
@@ -3754,9 +3777,32 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
           body[, setdiff(seq_along(body), seq_len(n_id)), drop = FALSE])
   } else cbind(body, vdf)
   if (length(helper)) res[[helper]] <- out[[helper]]
-  list(out = res,
-       ignored = .ard_tally(cmp[unused, , drop = FALSE],
-                            "a comparison record no row or column takes"))
+  res
+}
+
+# The names of plan_compare()'s columns: the spec's names, or with `by` one
+# comparison's value each (and the spec's name, with several).
+.ard_compare_names <- function(spec, by_values, sep) {
+  nm <- names(spec$cols)
+  if (is.null(spec$by)) return(nm)
+  unlist(lapply(by_values, function(v) if (length(nm) == 1L) v else
+    paste(v, nm, sep = sep)), use.names = FALSE)
+}
+
+# plan_compare()'s columns with no comparison record to fill them: `n` rows
+# of `na`, named from `levels` of the `by` column -- the only place a table
+# with no comparison record can read them; without them no `by` column is
+# made.  A name the table has already stops, as with records.
+.ard_compare_empty <- function(spec, levels, sep, na, n, have) {
+  b <- if (!is.null(spec$by)) as.character(unlist(levels[[spec$by]], use.names = FALSE))
+  new_cols <- .ard_compare_names(spec, b, sep)
+  clash <- intersect(new_cols, have)
+  if (length(clash)) {
+    .ard_stop(sprintf("plan_compare(): %s is a column of the table already.",
+                      paste(sQuote(clash), collapse = ", ")))
+  }
+  as.data.frame(matrix(na, n, length(new_cols), dimnames = list(NULL, new_cols)),
+                stringsAsFactors = FALSE, check.names = FALSE)
 }
 
 # plan_filter(): which long rows stay.  A record (a row's statistics in one
