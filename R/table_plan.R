@@ -168,7 +168,12 @@
       .ard_stop(conditionMessage(e), "\n  Declare it with table_plan(",
                 e$role, " = ).")
     }
-    .ard_stop(paste0(conditionMessage(e), .plan_blame(plan, kinds)))
+    # the message gains its layers; a class of this package's (an ARD with
+    # every row filtered out) still leaves plan_apply() (#1181)
+    cls <- grep("^rtfreporter_", class(e), value = TRUE)
+    stop(structure(class = c(cls, "simpleError", "error", "condition"),
+                   list(message = paste0(conditionMessage(e), .plan_blame(plan, kinds)),
+                        call = NULL)))
   })
 }
 
@@ -4765,15 +4770,26 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
 
 
 # The table of a long frame with no row: widen_ard() on one placeholder row
-# a level of the column key plan_levels() names, cut to no row.  Without
-# levels (the headers are in no data) the table has its label column only.
+# a level of the column key plan_levels() names, cut to no row; widen_ard()
+# adds plan_compare()'s columns, as on any ARD with no comparison record.
+# Without levels (the headers are in no data) the table has its label
+# column only, and plan_compare()'s columns after it.
 .plan_widen_none <- function(x, s_args) {
   ck <- intersect(as.character(unlist(s_args$cols)), names(x))
   lv <- s_args$levels[ck]
   lv <- lv[!vapply(lv, is.null, NA)]
   if (!length(lv)) {
-    return(.plan_widen_none_cmp(
-      data.frame(label = character(), stringsAsFactors = FALSE), s_args))
+    # the row keys, as the table with records has them (a page key that
+    # plan_paginate_group() reads), then the label
+    ids <- .plan_row_key_names(s_args$rows)
+    tbl <- as.data.frame(stats::setNames(rep(list(character()), length(ids) + 1L),
+                                         c(ids, "label")),
+                         stringsAsFactors = FALSE, check.names = FALSE)
+    if (is.null(s_args$compare)) return(tbl)
+    spec <- .ard_compare_spec(s_args$compare)
+    return(.ard_compare_bind(tbl, .ard_compare_empty(
+      spec, s_args$levels, s_args$sep %||% "____", NA_character_, 0L, names(tbl)),
+      spec, ncol(tbl)))
   }
   # every combination of the keys' levels (the keys may have a different
   # number each: a Total is one more level of one key)
@@ -4794,51 +4810,20 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   d$context <- "categorical"
   a <- s_args
   a$filter <- NULL
-  .plan_widen_none_cmp(do.call(widen_ard, c(list(x = d), a))[0L, , drop = FALSE],
-                       s_args)
+  do.call(widen_ard, c(list(x = d), a))[0L, , drop = FALSE]
 }
 
-# plan_compare()'s columns on a table of no row, named as widen_ard() names
-# them: the spec's names, or with `by` one comparison's value (and the spec's
-# name, with several) -- the values plan_levels() gives the `by` column, the
-# only place a table with no record can read them.  Without them no `by`
-# column is added.  First or last as widen_ard() puts them: after the row
-# keys and the label (#1179).
-.plan_widen_none_cmp <- function(tbl, s_args) {
-  spec <- s_args$compare
-  if (is.null(spec)) return(tbl)
-  nm <- names(spec$cols)
-  sep <- s_args$sep %||% "____"
-  new_cols <- if (is.null(spec$by)) nm else {
-    b <- .plan_compare_by_values(s_args$levels, spec$by)
-    unlist(lapply(b, function(v) if (length(nm) == 1L) v else
-      paste(v, nm, sep = sep)), use.names = FALSE)
-  }
-  if (!length(new_cols)) return(tbl)
-  clash <- intersect(new_cols, names(tbl))
-  if (length(clash)) {
-    .ard_stop(sprintf("plan_compare(): %s is a column of the table already.",
-                      paste(sQuote(clash), collapse = ", ")))
-  }
-  for (k in new_cols) tbl[[k]] <- character()
-  if (identical(spec$position, "first")) {
-    ids <- c(if (!is.null(s_args$rows)) {
-      r <- s_args$rows
-      v <- as.character(unlist(r, use.names = FALSE))
-      nm <- names(r)
-      # a row key without a name is the column it reads
-      if (is.null(nm)) v else ifelse(nzchar(nm), nm, v)
-    }, "label", names(s_args$label))
-    old <- setdiff(names(tbl), new_cols)
-    n_id <- 0L
-    while (n_id < length(old) && old[n_id + 1L] %in% ids) n_id <- n_id + 1L
-    tbl <- tbl[c(old[seq_len(n_id)], new_cols, old[seq_len(length(old) - n_id) + n_id])]
-  }
-  tbl
+# The columns `rows` makes, as widen_ard() names them: a row key without a
+# name is the column it reads.
+.plan_row_key_names <- function(rows) {
+  if (is.null(rows)) return(character(0))
+  v <- as.character(unlist(rows, use.names = FALSE))
+  nm <- names(rows)
+  if (is.null(nm)) v else ifelse(nzchar(nm), nm, v)
 }
 
 # The values of the `by` column of plan_compare(), from plan_levels() when the
-# data holds no record to read them from.
+# data holds no comparison record to read them from.
 .plan_compare_by_values <- function(levels, by) {
   v <- levels[[by]]
   if (is.null(v)) character(0) else as.character(v)
@@ -6669,6 +6654,12 @@ plan_header_tokens <- function(.plan) {
   verb <- if (by_rows) "plan_paginate_rows(heading = )"
           else "plan_paginate_group(heading = )"
   if (inherits(out, "rtftable") || is.null(names(out))) return(out)
+  # the sentence alone (plan_empty()): no page value to name, so no heading
+  if (isTRUE(plan$cache$empty) && isTRUE(plan$cache$empty_alone) &&
+      (!is.null(h) || !is.null(pb[[".heading"]]))) {
+    names(out) <- rep("", length(out))
+    return(out)
+  }
   nm <- names(out)
   base <- .page_name_base(nm)
   tail <- substring(nm, nchar(base) + 1L)
@@ -7410,8 +7401,9 @@ plan_n_candidates <- function(.plan) {
   b <- if (is.data.frame(plan$data) && spec$by %in% names(plan$data))
     .ard_first_seen(as.character(plan$data[[spec$by]])) else character(0)
   b <- b[!is.na(b)]
-  # a table of no record: the values plan_levels() gives the column (#1179)
-  if (!length(b) && is.data.frame(plan$data) && !nrow(plan$data)) {
+  # no comparison record: the values plan_levels() gives the column (#1179,
+  # #1181)
+  if (!length(b)) {
     b <- .plan_compare_by_values(
       .plan_merge(.plan_of(plan, "levels"), deep = "levels")$levels, spec$by)
   }

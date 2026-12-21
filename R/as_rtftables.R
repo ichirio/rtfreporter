@@ -1051,38 +1051,28 @@ as_rtftables.default <- function(x,
     if (length(x) == 0L) return(list())
     in_names <- names(x)
     out <- list()
+    # Only the arguments the caller wrote are handed on (#1181), so each
+    # element reads its own defaults and sees the rest as missing: an
+    # rlistings listing, or a data frame with a listing spec, fills in
+    # `split`, `group_by` and `blank_row_first` only when left out
+    # (#1045, #1052), and a table_plan, which takes no argument, runs.
+    # The values are this call's own, already checked; the flat stub family
+    # has already been folded into the spec, so only the spec goes on.
+    given <- setdiff(intersect(names(match.call())[-1L], names(formals())),
+                     c("x", "..."))
+    args <- mget(given, inherits = FALSE)
+    if ("stub" %in% given) args["stub"] <- list(stub_spec_obj)
     for (i in seq_along(x)) {
-      # An rlistings listing fills in `split` and `group_by` only when the
-      # caller left them out (#1045), and so does a data frame given a
-      # `listing` or built by build_listing() (#1052), with `blank_row_first`
-      # as well; so they are left out here too.
-      lst_default <- .is_rlistings_tbl(x[[i]])
-      spec_default <- is.data.frame(x[[i]]) && !lst_default &&
-        (!is.null(listing) ||
-           !is.null(attr(x[[i]], "rtf_listing", exact = TRUE)))
-      # Every formal of this method is forwarded, taken from formals() so that
-      # a new argument cannot be left out of the recursion again (`first_rows`
-      # was).  `x` is the one recursed over and `...` is added below; the
-      # flat stub family has already been folded into the spec, so only the
-      # spec is forwarded -- passing both would trip its own guard.
-      args <- mget(setdiff(names(formals()), c("x", "...")), inherits = FALSE)
-      args["stub"] <- list(stub_spec_obj)
       # `first_rows` is the row count of the FIRST page, so only the first
-      # element takes it; before #1178 a list ignored it, and the rest stay so.
-      args["first_rows"] <- list(if (i == 1L) first_rows)
-      if ((lst_default || spec_default) && !split_given) args$split <- NULL
-      # A single table stops on `first_rows` with `page_by` or a custom
-      # `split` (paginate.R); a list ignored `first_rows` on 0.9.0, so in
-      # exactly that case it is dropped here and the call still runs.
-      if (!is.null(args$first_rows) &&
-          (!is.null(args$page_by) || is.function(args$split))) {
-        args["first_rows"] <- list(NULL)
+      # element takes it; before #1178 a list ignored it, and the rest stay
+      # so.  A single table stops on `first_rows` with `page_by` or a custom
+      # `split` (paginate.R); a list ignored it on 0.9.0, so in exactly that
+      # case it is dropped here and the call still runs.
+      args_i <- args
+      if (i > 1L || !is.null(page_by) || is.function(split)) {
+        args_i$first_rows <- NULL
       }
-      if ((lst_default || spec_default) && !group_by_given) {
-        args$group_by <- NULL
-      }
-      if (spec_default && !blank_row_first_given) args$blank_row_first <- NULL
-      chunks <- do.call(as_rtftables, c(list(x[[i]]), args, list(...)))
+      chunks <- do.call(as_rtftables, c(list(x[[i]]), args_i, list(...)))
       if (!is.null(in_names) && nzchar(in_names[i])) {
         base <- in_names[i]
         if (length(chunks) == 1L) {

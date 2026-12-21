@@ -14,11 +14,8 @@ test_that("list input keeps first_rows, as the single table does", {
   expect_identical(unname(.alf_rows(lst))[1], 3L)
 })
 
-test_that("every formal of as_rtftables.default reaches the list recursion", {
+test_that("every formal the caller wrote reaches the list recursion", {
   fm <- names(formals(as_rtftables.default))
-  body_txt <- paste(deparse(body(as_rtftables.default)), collapse = "\n")
-  expect_match(body_txt, "mget(setdiff(names(formals()), c(\"x\", \"...\"))",
-               fixed = TRUE)
   d <- .alf_df()
   direct <- as_rtftables(d, split = "rows", split_rows = 4, first_rows = 2,
                          na = "-", cont_label = " (more)")
