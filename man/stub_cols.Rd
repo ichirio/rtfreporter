@@ -42,7 +42,7 @@ a leaf equal to its deepest non-empty parent value.  Also accepts \code{"all"}
 \item{layout}{How the hierarchy is laid out.
 \describe{
 \item{\code{"merged"}}{(default) the hierarchy columns are replaced by one
-indented stub column -- the historical behaviour.}
+indented stub column.}
 \item{\code{"columns"}}{the hierarchy columns are \strong{kept}, in their
 original positions and with their own headers.  A group value moves
 onto its own row and is blank on that group's member rows, whose leaf
@@ -52,7 +52,7 @@ is simply displayed in its own column.}
 
 \item{label_span}{Render each group's label row as \strong{one cell spanning the
 table} instead of a stub cell followed by empty ones.  \code{FALSE} by
-default, which is the historical look.
+default, which keeps the stub cell and the empty ones.
 \describe{
 \item{Which layout}{Applies to \code{layout = "merged"} only;
 \code{layout = "columns"} keeps the group value in its own column and so
@@ -120,7 +120,7 @@ Demographic-style tables (pattern where the leaf is a statistic name such as
 \code{"n"} / \code{"Mean (SD)"}, never \code{NA} and never equal to the parent) are left
 untouched, so a parent label row keeps its empty cells and the stats stay on
 the indented leaf rows.  Set \code{group_summary = "none"} to disable the folding
-(an \code{NA} leaf then becomes an empty indented row, as before) -- note the
+(an \code{NA} leaf then becomes an empty indented row) -- note the
 disable token is \code{"none"}, distinct from the \code{"empty"} trigger.
 
 With more than two \code{vars}, each additional level indents one step

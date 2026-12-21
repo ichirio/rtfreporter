@@ -37,6 +37,10 @@ remotes::install_github("ichirio/rtfreporter@v0.9.0")   # the latest release, 0.
 remotes::install_github("ichirio/rtfreporter@next")     # the development version (next)
 ```
 
+A Python version is on PyPI: `pip install rtfreporter`
+([PyPI](https://pypi.org/project/rtfreporter/),
+[documentation](https://ichirio.github.io/rtfreporter-py/)).
+
 0.9.0 removes the functions and arguments 0.8.x deprecated (each 0.8.x
 one warns and names its replacement); code that runs without those
 warnings on 0.8.2 runs on 0.9.0.

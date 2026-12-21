@@ -168,7 +168,12 @@
       .ard_stop(conditionMessage(e), "\n  Declare it with table_plan(",
                 e$role, " = ).")
     }
-    .ard_stop(paste0(conditionMessage(e), .plan_blame(plan, kinds)))
+    # the message gains its layers; a class of this package's (an ARD with
+    # every row filtered out) still leaves plan_apply() (#1181)
+    cls <- grep("^rtfreporter_", class(e), value = TRUE)
+    stop(structure(class = c(cls, "simpleError", "error", "condition"),
+                   list(message = paste0(conditionMessage(e), .plan_blame(plan, kinds)),
+                        call = NULL)))
   })
 }
 
@@ -598,7 +603,10 @@
 #'   renamed `c(new = old)`.  The order of its values across the table is
 #'   the ARD's (a factor's levels) unless `plan_levels(<key> = c(...))`
 #'   says otherwise.  Left out when the ARD has no group to spread (one
-#'   arm): one column, `All` (see [widen_ard()]).
+#'   arm): one column, `All` (see [widen_ard()]).  On data with no row
+#'   (an ARD of no record), a `cols` or `rows` key that is a plain name
+#'   and no column of the data is made empty, so [plan_empty()] prints
+#'   its sentence: a misspelled key is not caught then.
 #' @param rows The keys that go **down** it, likewise.  Left out, the
 #'   analysis variable is used (as `group`).
 #'   \describe{
@@ -622,7 +630,7 @@
 #'   `NA` for a continuous variable, whose rows are named by the
 #'   [plan_cells()] template names (`"Mean (SD)"`).
 #' @param show_keys Row keys this table also shows **as variables**.
-#'   `NULL` (default): none, as before.
+#'   `NULL` (default): none.
 #'   \describe{
 #'     \item{What it does}{A key's own counts
 #'       (`cards::ard_tabulate(adsl, by = TRT, variables = SEX)`), which
@@ -747,7 +755,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       "and names the\n  hierarchy levels -- which is what `rows` ",
       "and `label` then point at."))
   }
-  .plan_check_roles(data, roles)
+  data <- .plan_check_roles(data, roles)
   p <- structure(list(data = data, kind = kind, roles = roles,
                       layers = list(), records = value,
                       cache = new.env(parent = emptyenv())),
@@ -1021,7 +1029,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
 # a guarded template (`.label %in% x ~ "  {.label}"`) are not column names,
 # and `label = NA` says there is no label column at all.
 .plan_check_roles <- function(data, roles) {
-  if (!is.data.frame(data)) return(invisible(TRUE))
+  if (!is.data.frame(data)) return(data)
   # `label = c(label = c(f1, f2))`: c() names the formulas label1, label2 --
   # a chain of guards written inside a name it cannot keep
   lb <- roles[["label"]]
@@ -1038,6 +1046,10 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       paste(names(lb), collapse = ", ")))
   }
   nm <- names(data)
+  # Data with no row (an ARD of no record, rtfreporter#1215): a `cols` /
+  # `rows` key that is a plain name and no column is made, empty, so that
+  # plan_empty() prints its sentence.  A misspelled key is not caught then.
+  none <- is.data.frame(data) && nrow(data) == 0L
   for (r in c("cols", "rows", "label", "variable", "stat_name", "stat")) {
     v <- roles[[r]]
     if (is.null(v) || inherits(v, "formula")) next
@@ -1047,6 +1059,12 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
     v <- v[!is.na(v) & nzchar(v)]
     # `.stat_group` is plan_stat_groups()'s key, made when the plan runs
     miss <- setdiff(v, c(nm, ".stat_group"))
+    if (none && r %in% c("cols", "rows")) {
+      plain <- grepl("^[A-Za-z.][A-Za-z0-9._]*$", miss)
+      for (m in miss[plain]) data[[m]] <- character()
+      nm <- names(data)
+      miss <- miss[!plain]
+    }
     if (length(miss)) {
       arg <- switch(r, variable = "stat = c(variable",
                     stat_name = "stat = c(name", stat = "stat = c(value", r)
@@ -1060,7 +1078,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
         if (length(nm) > 12L) ", ..." else ""))
     }
   }
-  invisible(TRUE)
+  data
 }
 
 #' @export
@@ -1298,7 +1316,10 @@ NULL
 #' value its text on the way.  It is a layer like every verb after
 #' [table_plan()]: it merges one key at a time, so a later call adds a
 #' variable without restating the rest.  Values left out follow in the
-#' data's order.
+#' data's order.  On a records plan (`table_plan(value = )`) a value named
+#' for a column key that no record has is an empty column in its place, said
+#' in one message (a misspelt value shows there); a row key's, a page's
+#' included, makes no row and no page.
 #'
 #' @param .plan A [table_plan()].
 #' @param ... One entry per column or analysis variable, named by it; the
@@ -1352,6 +1373,16 @@ NULL
 #'               variable = c(SEX = "Sex", AGE = "Age (years)"),
 #'               SEX = c(F = "Female", M = "Male", U = "Unknown"),
 #'               .drop_empty = "SEX") |>
+#'   plan_apply("table")
+#'
+#' # A records plan: the visits of the code list, "Week 2" an empty column
+#' recs <- data.frame(USUBJID = c("01", "02", "01", "02"),
+#'                    VISIT = c("Week 1", "Week 1", "Week 4", "Week 4"),
+#'                    AVAL = c(5.1, 6.2, 5.3, 6.4))
+#' table_plan(recs, cols = "VISIT", rows = list(subject = ~ "{USUBJID}"),
+#'            value = "AVAL") |>
+#'   plan_cells(default = "{value}") |>
+#'   plan_levels(VISIT = c("Week 1", "Week 2", "Week 4")) |>
 #'   plan_apply("table")
 #' @export
 plan_levels <- function(.plan, ..., .drop_empty = NULL) {
@@ -3625,8 +3656,8 @@ plan_paginate_rows <- function(.plan, max_rows = NULL, split = NULL,
 #' @param border_group An [rtf_border()] drawn under the **last row of
 #'   each row group**, the groups [plan_row_group()]'s `mode` finds.  A
 #'   plan with no `plan_row_group()` has no groups, so nothing is drawn.
-#'   `NULL` (the default) draws nothing, and the table is written exactly
-#'   as before.  It is one
+#'   `NULL` (the default) draws nothing, and the table has no
+#'   such rule.  It is one
 #'   of the `border_*` zones, and goes with `border` as they do.
 #'   The rule goes to the group's last body row, not to a blank row
 #'   between groups, and a group cut by a page break has it under its
@@ -3851,7 +3882,9 @@ plan_style <- function(.plan, border = NULL, align_count_pct = NULL,
 #'       differs from the percentages' denominator is a total by group.
 #'       What cannot be read prints `NA`, with one warning that says why.}
 #'     \item{`list(n = "page")`, `list(n = "table")`}{for pages split by a
-#'       group value ([plan_paginate_group()]): each page's own population
+#'       group value ([plan_paginate_group()], or [plan_paginate_rows()] with
+#'       one `page_by` key, every page cut from a value included): each
+#'       page's own population
 #'       (the ARD rows carrying the page key), or the analysis set's (the
 #'       rows without it).  `list(n = "page", N = "table")` gives both, as
 #'       `{n}` and `{N}`.  `n = TRUE` reads the page's, then the table's,
@@ -4465,9 +4498,19 @@ plan_after <- function(.plan, ...) {
 #'       declared, giving the RTF pages.}
 #'   }
 #'
-#' @return A data frame; for `stage = "args"` the resolved argument list;
-#'   for `stage = "pages"` what [as_rtftables()] and the steps after it
-#'   return.
+#' @return Depends on `stage`:
+#'   \itemize{
+#'     \item `"auto"` (default): a data frame when the plan declares no
+#'       display verb; otherwise, as for `"pages"`, a list of `rtftable`
+#'       pages.  A listing plan ([plan_listing()]) and a plan whose only
+#'       declaration is a display verb on a finished table also give the
+#'       list of pages.
+#'     \item `"input"` and `"table"`: a data frame.
+#'     \item `"args"`: the resolved argument list, with elements `$widen`
+#'       and `$rtf`.
+#'     \item `"pages"`: what [as_rtftables()] and the steps after it
+#'       return, a list of `rtftable` pages.
+#'   }
 #'
 #' @examples
 #' if (requireNamespace("cards", quietly = TRUE)) {
@@ -4727,15 +4770,26 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
 
 
 # The table of a long frame with no row: widen_ard() on one placeholder row
-# a level of the column key plan_levels() names, cut to no row.  Without
-# levels (the headers are in no data) the table has its label column only.
+# a level of the column key plan_levels() names, cut to no row; widen_ard()
+# adds plan_compare()'s columns, as on any ARD with no comparison record.
+# Without levels (the headers are in no data) the table has its label
+# column only, and plan_compare()'s columns after it.
 .plan_widen_none <- function(x, s_args) {
   ck <- intersect(as.character(unlist(s_args$cols)), names(x))
   lv <- s_args$levels[ck]
   lv <- lv[!vapply(lv, is.null, NA)]
   if (!length(lv)) {
-    return(.plan_widen_none_cmp(
-      data.frame(label = character(), stringsAsFactors = FALSE), s_args))
+    # the row keys, as the table with records has them (a page key that
+    # plan_paginate_group() reads), then the label
+    ids <- .plan_row_key_names(s_args$rows)
+    tbl <- as.data.frame(stats::setNames(rep(list(character()), length(ids) + 1L),
+                                         c(ids, "label")),
+                         stringsAsFactors = FALSE, check.names = FALSE)
+    if (is.null(s_args$compare)) return(tbl)
+    spec <- .ard_compare_spec(s_args$compare)
+    return(.ard_compare_bind(tbl, .ard_compare_empty(
+      spec, s_args$levels, s_args$sep %||% "____", NA_character_, 0L, names(tbl)),
+      spec, ncol(tbl)))
   }
   # every combination of the keys' levels (the keys may have a different
   # number each: a Total is one more level of one key)
@@ -4756,51 +4810,20 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   d$context <- "categorical"
   a <- s_args
   a$filter <- NULL
-  .plan_widen_none_cmp(do.call(widen_ard, c(list(x = d), a))[0L, , drop = FALSE],
-                       s_args)
+  do.call(widen_ard, c(list(x = d), a))[0L, , drop = FALSE]
 }
 
-# plan_compare()'s columns on a table of no row, named as widen_ard() names
-# them: the spec's names, or with `by` one comparison's value (and the spec's
-# name, with several) -- the values plan_levels() gives the `by` column, the
-# only place a table with no record can read them.  Without them no `by`
-# column is added.  First or last as widen_ard() puts them: after the row
-# keys and the label (#1179).
-.plan_widen_none_cmp <- function(tbl, s_args) {
-  spec <- s_args$compare
-  if (is.null(spec)) return(tbl)
-  nm <- names(spec$cols)
-  sep <- s_args$sep %||% "____"
-  new_cols <- if (is.null(spec$by)) nm else {
-    b <- .plan_compare_by_values(s_args$levels, spec$by)
-    unlist(lapply(b, function(v) if (length(nm) == 1L) v else
-      paste(v, nm, sep = sep)), use.names = FALSE)
-  }
-  if (!length(new_cols)) return(tbl)
-  clash <- intersect(new_cols, names(tbl))
-  if (length(clash)) {
-    .ard_stop(sprintf("plan_compare(): %s is a column of the table already.",
-                      paste(sQuote(clash), collapse = ", ")))
-  }
-  for (k in new_cols) tbl[[k]] <- character()
-  if (identical(spec$position, "first")) {
-    ids <- c(if (!is.null(s_args$rows)) {
-      r <- s_args$rows
-      v <- as.character(unlist(r, use.names = FALSE))
-      nm <- names(r)
-      # a row key without a name is the column it reads
-      if (is.null(nm)) v else ifelse(nzchar(nm), nm, v)
-    }, "label", names(s_args$label))
-    old <- setdiff(names(tbl), new_cols)
-    n_id <- 0L
-    while (n_id < length(old) && old[n_id + 1L] %in% ids) n_id <- n_id + 1L
-    tbl <- tbl[c(old[seq_len(n_id)], new_cols, old[seq_len(length(old) - n_id) + n_id])]
-  }
-  tbl
+# The columns `rows` makes, as widen_ard() names them: a row key without a
+# name is the column it reads.
+.plan_row_key_names <- function(rows) {
+  if (is.null(rows)) return(character(0))
+  v <- as.character(unlist(rows, use.names = FALSE))
+  nm <- names(rows)
+  if (is.null(nm)) v else ifelse(nzchar(nm), nm, v)
 }
 
 # The values of the `by` column of plan_compare(), from plan_levels() when the
-# data holds no record to read them from.
+# data holds no comparison record to read them from.
 .plan_compare_by_values <- function(levels, by) {
   v <- levels[[by]]
   if (is.null(v)) character(0) else as.character(v)
@@ -5089,7 +5112,10 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # no row to total, with plan_empty(): the Total column is a level of
   # plan_levels() (#1179), the table is its headers and the empty text
   if (!nrow(d) && length(.plan_resolve(plan, "empty"))) return(d)
-  cols <- as.character(unlist(plan$roles$cols, use.names = FALSE))
+  # plan_stat_groups()'s `.stat_group` is made later, in widen_ard(): no
+  # key a Total is read for, each group gets its Total column (#1212)
+  cols <- setdiff(as.character(unlist(plan$roles$cols, use.names = FALSE)),
+                  ".stat_group")
   if (!length(cols)) {
     .ard_stop("plan_total(): a Total column is read for a column key; this table has no cols.")
   }
@@ -5383,13 +5409,16 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # totals over (.plan_total_fold(), #1103, #1109) -- the data's own order
   # (the overall rows bound first) would otherwise place it
   tt <- .plan_total_spec(plan)
-  cols <- as.character(unlist(out$cols, use.names = FALSE))
+  all_cols <- as.character(unlist(out$cols, use.names = FALSE))
+  # `.stat_group` (plan_stat_groups()) is no key a Total is read for
+  # (.plan_total_rows(), #1212), but still a key under the one totalled
+  cols <- setdiff(all_cols, ".stat_group")
   if (!is.null(tt) && length(cols) && !identical(tt$direction %||% "cols", "rows")) {
     d <- plan$data
     for (key in cols[.plan_total_fold(d, cols, .plan_total_keys(plan, d, cols), tt$over)]) {
       lv <- out$levels[[key]]
       if (is.null(lv) && is.data.frame(d) && key %in% names(d) &&
-          (length(cols) > 1L || identical(tt$position, "first"))) {
+          (length(all_cols) > 1L || identical(tt$position, "first"))) {
         k <- d[[key]]
         lv <- if (is.factor(k)) levels(k) else
           .ard_first_seen(as.character(k[.plan_total_has(d, cols)]))
@@ -6598,6 +6627,10 @@ plan_header_tokens <- function(.plan) {
   raw <- .ard_first_seen(plan$data[[src]])
   value <- lapply(page_names, function(nm) {
     if (nm %in% raw) return(nm)
+    # a value cut into several pages ("ALT...1"): its name less the tail,
+    # so "ALT2...1" is never read as "ALT" (#1211)
+    b <- .page_name_base(nm)
+    if (b %in% raw) return(b)
     hit <- raw[startsWith(nm, raw)]
     if (length(hit)) hit[which.max(nchar(hit))] else NULL
   })
@@ -6621,6 +6654,12 @@ plan_header_tokens <- function(.plan) {
   verb <- if (by_rows) "plan_paginate_rows(heading = )"
           else "plan_paginate_group(heading = )"
   if (inherits(out, "rtftable") || is.null(names(out))) return(out)
+  # the sentence alone (plan_empty()): no page value to name, so no heading
+  if (isTRUE(plan$cache$empty) && isTRUE(plan$cache$empty_alone) &&
+      (!is.null(h) || !is.null(pb[[".heading"]]))) {
+    names(out) <- rep("", length(out))
+    return(out)
+  }
   nm <- names(out)
   base <- .page_name_base(nm)
   tail <- substring(nm, nchar(base) + 1L)
@@ -6736,10 +6775,15 @@ plan_header_tokens <- function(.plan) {
 }
 
 # The data's column that a page split by a group value is split on
-# (plan_paginate_group()), or NULL when the pages are not split so.
+# (plan_paginate_group(), or plan_paginate_rows(page_by = ) with one key,
+# #1211), or NULL when the pages are not split so.
 .plan_page_col <- function(plan) {
   gcol <- .plan_page_group_key(plan)
-  if (is.null(gcol)) return(NULL)
+  if (is.null(gcol)) {
+    pb <- .plan_merge(.plan_of(plan, "pages"))$page_by
+    if (length(pb) != 1L) return(NULL)
+    gcol <- pb
+  }
   r <- plan$roles$rows
   src <- if (!is.null(names(r)) && gcol %in% names(r)) r[[gcol]] else gcol
   if (!is.character(src) || length(src) != 1L ||
@@ -6754,7 +6798,8 @@ plan_header_tokens <- function(.plan) {
 #' Which numbers the ARD states for `{n}`, before choosing one: a GUI that
 #' asks "what does the header's `{n}` count?" shows each choice with its
 #' values.  A table whose pages are split by a group value (a lab
-#' parameter, with [plan_paginate_group()]) has two:
+#' parameter, with [plan_paginate_group()], or [plan_paginate_rows()] with
+#' one `page_by` key) has two:
 #'
 #' * `scope = "page"`: each page's own -- the rows carrying the page's key
 #'   (the subjects with that test), what `plan_col_header(values = list(n =
@@ -7356,8 +7401,9 @@ plan_n_candidates <- function(.plan) {
   b <- if (is.data.frame(plan$data) && spec$by %in% names(plan$data))
     .ard_first_seen(as.character(plan$data[[spec$by]])) else character(0)
   b <- b[!is.na(b)]
-  # a table of no record: the values plan_levels() gives the column (#1179)
-  if (!length(b) && is.data.frame(plan$data) && !nrow(plan$data)) {
+  # no comparison record: the values plan_levels() gives the column (#1179,
+  # #1181)
+  if (!length(b)) {
     b <- .plan_compare_by_values(
       .plan_merge(.plan_of(plan, "levels"), deep = "levels")$levels, spec$by)
   }

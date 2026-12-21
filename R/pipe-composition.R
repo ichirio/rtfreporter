@@ -108,8 +108,8 @@
 #' Every `font =` (a table, a header/footer band, titles, footnotes, a
 #' watermark, `plan_style()`, the `font_table` entries and
 #' `options(rtfreporter.font =)`) takes either one family name -- which keeps
-#' its old meaning and writes exactly the same RTF -- or a named character
-#' vector with a family per script slot:
+#' its old meaning -- or a named character vector with a family per script
+#' slot:
 #'
 #' * `latin`: ASCII and the high-ANSI range (Latin, Greek, Cyrillic);
 #'   RTF `\loch\f` / `\hich\af`.  Required.
@@ -118,9 +118,14 @@
 #' * `hansi` (optional): overrides `latin` for the high-ANSI range only.
 #'
 #' A slot an element leaves out takes the document default's family for that
-#' slot, else the element's `latin`.  A slotted document default also writes
-#' the document-level defaults Word uses for new text (`\adeff`,
-#' `\stshfdbch`, `\stshfloch`, `\stshfhich`, `\stshfbi`).  Use
+#' slot, else the element's `latin`.  The document default also gives the
+#' document-level defaults Word uses for text that names no font (`\adeff`,
+#' `\stshfdbch`, `\stshfloch`, `\stshfhich`, `\stshfbi`): each is the
+#' default's family for that class, so a default of one family names itself
+#' in all five, and Word does not put its own East Asian default in.  A
+#' style sheet of one Normal style names the same fonts per slot, ending in
+#' the latin one, so a paragraph mark that names no font (the document's
+#' last) takes them instead of Word's own Normal.  Use
 #' `font_lang` to tag a slot with its language, e.g.
 #' `rtf_document(font_table = list(list(name = c(latin = "Times New Roman",
 #' east_asian = "MS Mincho"))), font_lang = c(east_asian = "ja"))`.
@@ -375,7 +380,7 @@ rtf_document <- function(font_table = NULL, color_table = NULL, page = NULL,
 #' # Compose once, then render two paper-size variants from the SAME content.
 #' base <- rtf_document() |>
 #'   rtf_tables(data.frame(Parameter = "Age", Value = "75.1")) |>
-#'   rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL))
+#'   rtf_section(page = 1, header = NULL, footer = NULL)
 #'
 #' letter <- base                                   # landscape Letter (default)
 #' a4     <- base |> rtf_config(page = rtf_page(paper_size = "A4"))
@@ -517,7 +522,7 @@ rtf_config <- function(doc, font_table = NULL, color_table = NULL, page = NULL,
 #'   [rtf_footnotes()]`(border = )` puts one on the first row.
 #' @param auto_section Logical.  When `TRUE` and `tables` is a **named**
 #'   list, each name is used as a per-section heading appended to the common
-#'   header defined by `rtf_section(secinfo = ...)` (called without a `page`
+#'   header defined by `rtf_section(header = ...)` (called without a `page`
 #'   argument).  `NULL` (default): what the pages say --- a plan's
 #'   `plan_paginate_group(heading_at = "section")` --- else `FALSE`.
 #'   \describe{
@@ -612,7 +617,7 @@ rtf_config <- function(doc, font_table = NULL, color_table = NULL, page = NULL,
 #'                  Value = c("78.0 (12.1)", "170 (9.5)"))
 #'
 #' doc <- rtf_document() |>
-#'   rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL)) |>
+#'   rtf_section(page = 1, header = NULL, footer = NULL) |>
 #'   rtf_tables(
 #'     list(rtftable(t1, border = "tfl", col_rel_width = c(2, 1)),
 #'          rtftable(t2, border = "tfl", col_rel_width = c(2, 1))),
@@ -882,11 +887,9 @@ rtf_tables <- function(doc, tables,
 #'
 #' # one figure, as it is: a path, or a plot object
 #' doc <- rtf_document() |> rtf_figures(png_path)
-#' \donttest{
 #' if (requireNamespace("ggplot2", quietly = TRUE)) {
 #'   p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg)) + ggplot2::geom_point()
 #'   doc <- rtf_document() |> rtf_figures(p)
-#' }
 #' }
 #'
 #' @export
