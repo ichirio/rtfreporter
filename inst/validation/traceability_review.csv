@@ -1336,6 +1336,7 @@
 "FT-DC138","FR-DC286","asserts","expect_error(..., ""SECTION_PAGES.*removed"") (title, footnote, header) | expect_match(err, ""TOTAL_PAGES"", fixed = TRUE) | expect_match(err, ""AUTO_TOTAL_PAGES"", fixed = TRUE)","yes"
 "FT-DC294","FR-DC286","asserts","expect_error(generate_rtfreport(doc, f), ""`\\{SECTION_PAGES\\}` was removed"",","yes"
 "FT-DC6802","FR-DC386","asserts","expect_null(attr(res, ""status"")) | expect_true(file.exists(out)) | expect_identical(readBin(out, ""raw"", file.info(out)$size), readBin(ref, ""raw"", file.info(ref)$size))","yes"
+"FT-DC6807","FR-DC391","asserts","expect_message(.bw_render(long, 100L), ""the page footer's line 1 may take 3 lines; full pages 1, 2: lower `max_rows` by 2"", fixed = TRUE); expect_no_message(.bw_render(long, 10L)); expect_no_message(.bw_render(""Program: L-16-2-7.R"", 100L))","yes"
 "FT-DC043","FR-DC287","asserts","expect_identical(rtf_columns(t1), c(""a"", ""b"", ""c""))","yes"
 "FT-DC194","FR-DC287","asserts","expect_identical(rtf_columns(tbl), c(""Item"", ""A"", ""B""))","yes"
 "FT-TB765","FR-DC287","asserts","expect_identical(rtf_columns(tbl), c(""row_label"", ""g1"", ""g2"", ""Total"")) | expect_identical(rtf_columns(rtftable(data.frame(Item = ""x"", A = 1, B = 2))),","yes"
