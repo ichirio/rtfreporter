@@ -17,6 +17,9 @@ library(testthat)
 }
 # Distinct \li values (left paragraph indent = left cell padding) present.
 .lefts <- function(s) {
+  # the style sheet's Normal style (#1224) is the document default, not an
+  # element's padding
+  s <- gsub("\\{\\\\stylesheet[^\n]*", "", s)
   sort(unique(regmatches(s, gregexpr("\\\\li[0-9]+", s))[[1L]]))
 }
 
