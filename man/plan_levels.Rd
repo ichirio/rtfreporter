@@ -43,7 +43,10 @@ down the side, or the blocks of rows themselves --- and may give each
 value its text on the way.  It is a layer like every verb after
 \code{\link[=table_plan]{table_plan()}}: it merges one key at a time, so a later call adds a
 variable without restating the rest.  Values left out follow in the
-data's order.
+data's order.  On a records plan (\code{table_plan(value = )}) a value named
+for a column key that no record has is an empty column in its place, said
+in one message (a misspelt value shows there); a row key's, a page's
+included, makes no row and no page.
 }
 \examples{
 # Invented counts, one row a statistic: SEX has an "Unknown" level
@@ -69,6 +72,16 @@ p |>
               variable = c(SEX = "Sex", AGE = "Age (years)"),
               SEX = c(F = "Female", M = "Male", U = "Unknown"),
               .drop_empty = "SEX") |>
+  plan_apply("table")
+
+# A records plan: the visits of the code list, "Week 2" an empty column
+recs <- data.frame(USUBJID = c("01", "02", "01", "02"),
+                   VISIT = c("Week 1", "Week 1", "Week 4", "Week 4"),
+                   AVAL = c(5.1, 6.2, 5.3, 6.4))
+table_plan(recs, cols = "VISIT", rows = list(subject = ~ "{USUBJID}"),
+           value = "AVAL") |>
+  plan_cells(default = "{value}") |>
+  plan_levels(VISIT = c("Week 1", "Week 2", "Week 4")) |>
   plan_apply("table")
 }
 \seealso{

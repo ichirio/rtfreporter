@@ -109,7 +109,7 @@
 #' @param nbsp Padding character; defaults to the non-breaking space
 #'   (U+00A0) so RTF / Word keep the alignment.  Pass `" "` for plain text.
 #' @param na Text to print for a missing value (`NA`, and `NaN` -- R counts it
-#'   as missing).  The default `""` leaves the cell empty, as before.  A
+#'   as missing).  The default `""` leaves the cell empty.  A
 #'   non-empty token is right-justified with the other cells, so its right edge
 #'   lines up with theirs.  `Inf` / `-Inf` are **not** missing and print as
 #'   `"Inf"` / `"-Inf"`.  See the `na` argument of [as_rtftables()].

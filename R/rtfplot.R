@@ -359,9 +359,8 @@
 #' fig <- rtfplot(png_path, width_twips = 9000L)
 #'
 #' doc <- rtf_document() |>
-#'   rtf_section(page = 1, secinfo = list(
-#'     header = rtf_header(rows = list(c(l = "Figure 14.1")))
-#'   )) |>
+#'   rtf_section(page = 1,
+#'     header = rtf_header(rows = list(c(l = "Figure 14.1")))) |>
 #'   rtf_tables(list(fig))
 #'
 #' generate_rtfreport(doc, tempfile(fileext = ".rtf"), overwrite = TRUE)

@@ -432,7 +432,7 @@
 # values, an analysis variable's levels (`.label`), the analysis variables
 # themselves (`variable`); a value as `labels` prints it counts as there.
 # A key the frame has nowhere is not this function's to judge.
-.ard_levels_absent_note <- function(d, levels, labels) {
+.ard_levels_absent_note <- function(d, levels, labels, empty_cols = NULL) {
   out <- character()
   for (k in names(levels)) {
     if (!nzchar(k)) next
@@ -448,8 +448,18 @@
     have <- c(have, if (!is.null(lab) && !is.function(lab)) as.character(unlist(lab, use.names = FALSE)))
     miss <- setdiff(want[!is.na(want)], have)
     if (length(miss)) {
-      out <- c(out, sprintf("  %s: %s", k, paste(encodeString(miss, quote = "\""), collapse = ", ")))
+      line <- sprintf("  %s: %s", k, paste(encodeString(miss, quote = "\""), collapse = ", "))
+      out <- c(out, if (is.null(empty_cols)) line else
+        paste(line, if (k %in% empty_cols) "(an empty column)" else "(no row, no page)"))
     }
+  }
+  # a records plan (`empty_cols` given): a column key's level becomes a
+  # column with no record in it (#1204), a row key's makes nothing -- said
+  # once, so a misspelt level is seen
+  if (length(out) && !is.null(empty_cols)) {
+    message(paste(c("table_plan(value = ): `levels` names values no record has:", out),
+                  collapse = "\n"))
+    return(invisible(out))
   }
   if (length(out)) {
     message(paste(c(
@@ -1373,7 +1383,7 @@ print.cell_rows <- function(x, ...) {
 #'
 #' An ARD carries more than the table's body: the denominator behind every
 #' percentage, the subject count per arm, a total the author computed
-#' themselves.  Those belong in the **column header** (`Placebo\\nN = 86`) or in
+#' themselves.  Those belong in the **column header** (`Placebo\nN = 86`) or in
 #' an overall row, not in a body cell, so [widen_ard()] puts them nowhere.
 #' `pull_ard()` reads one out, keyed exactly like the spread columns --
 #' `"Placebo____F"` for a crossed header -- ready to paste into a `col_header`.
@@ -1421,7 +1431,7 @@ print.cell_rows <- function(x, ...) {
 #'   ard <- cards::ard_stack(adsl, .by = TRT,
 #'                           cards::ard_summary(variables = AGE))
 #'   n <- pull_ard(ard, cols = "TRT")            # the denominator, per arm
-#'   paste0(names(n), "\\nN = ", n)
+#'   paste0(names(n), "\nN = ", n)
 #' }
 #' @seealso [list_ard_keys()], which lists every statistic an ARD carries;
 #'   [widen_ard()]
@@ -2790,7 +2800,20 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
   # in the ARD (a factor's level: the study's code list applied when it is
   # made, which cards counts as 0).  Not `notes`: those are the ARD's rows
   # no cell reads; this is the caller's own word.
-  if (length(levels)) .ard_levels_absent_note(d, levels, labels)
+  # A records plan's column key is the exception (#1204): there each level
+  # `levels` names is a column, an empty one where no record has it.
+  # plan_compare(by = )'s levels name its columns when the ARD has no
+  # comparison record (#1181), so they are no absent value then.
+  lv_note <- levels
+  cby <- if (is.list(compare)) compare$by
+  if (is.character(cby) && length(cby) == 1L && cby %in% names(lv_note) &&
+      (!cby %in% names(d) || all(is.na(d[[cby]])))) {
+    lv_note[[cby]] <- NULL
+  }
+  if (length(lv_note)) {
+    .ard_levels_absent_note(d, lv_note, labels, empty_cols = if (one_record)
+      setdiff(c(names(cols), as.character(unlist(cols, use.names = FALSE)), ""), c("", ".stat_group")))
+  }
 
   # A key variable's own tabulation is kept by normalize_ard() for the
   # column header to read, and is no cell of the body.  Flip `.key_own` to
@@ -2969,16 +2992,44 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
   colkey <- do.call(paste, c(colparts, list(sep = sep)))
 
   # column order: lexicographic on the ordered col keys
-  ord_parts <- lapply(seq_along(colrefs), function(i) {
+  col_lv <- lapply(seq_along(colrefs), function(i) {
     lv <- lev_for(colrefs[[i]])
-    lv <- if (is.null(lv)) .ard_first_seen(colparts[[i]]) else
+    if (is.null(lv)) .ard_first_seen(colparts[[i]]) else
       recode(lv, colrefs[[i]]$ref, colrefs[[i]]$out)
-    .ard_as_factor(colparts[[i]], lv, ordered = TRUE)
   })
-  colord <- unique(data.frame(key = colkey,
-                              stringsAsFactors = FALSE))
+  ord_parts <- lapply(seq_along(colrefs), function(i) {
+    .ard_as_factor(colparts[[i]], col_lv[[i]], ordered = TRUE)
+  })
   ord_idx <- do.call(order, ord_parts)
   col_levels <- unique(colkey[ord_idx])
+  # A records plan (#1204): a level `levels` names for a column key that no
+  # record has is a column all the same, empty, in its place -- the study's
+  # code list, as an ARD made with it has.  Only a level named in `levels`
+  # (a factor's unused level is not), and only for the column keys: a row
+  # key's level with no record makes no row (no empty page or group).
+  if (one_record && length(levels)) {
+    vals <- lapply(seq_along(colrefs), function(i) unique(colparts[[i]]))
+    new_lv <- lapply(seq_along(colrefs), function(i) {
+      r <- colrefs[[i]]
+      if (r$ref %in% c(".all", ".stat_group")) return(character())
+      lv <- if (is.null(levels)) NULL else levels[[r$out]] %||% levels[[r$ref]]
+      if (is.null(lv)) return(character())
+      lv <- recode(as.character(unlist(lv, use.names = FALSE)), r$ref, r$out)
+      setdiff(lv[!is.na(lv)], vals[[i]])
+    })
+    if (any(lengths(new_lv) > 0L)) {
+      grid <- expand.grid(Map(c, vals, new_lv), KEEP.OUT.ATTRS = FALSE,
+                          stringsAsFactors = FALSE)
+      is_new <- Reduce(`|`, lapply(seq_along(colrefs), function(i) grid[[i]] %in% new_lv[[i]]))
+      grid <- grid[is_new, , drop = FALSE]
+      all_parts <- lapply(seq_along(colrefs), function(i) c(colparts[[i]], grid[[i]]))
+      all_key <- do.call(paste, c(all_parts, list(sep = sep)))
+      o <- do.call(order, lapply(seq_along(colrefs), function(i) {
+        .ard_as_factor(all_parts[[i]], col_lv[[i]], ordered = TRUE)
+      }))
+      col_levels <- unique(all_key[o])
+    }
+  }
 
   # plan_filter(): rows a condition drops, judged across the columns.  The
   # columns are counted first, so a column stays though its rows go.
@@ -3427,6 +3478,12 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
                                  n_id = length(id_cols))
     out <- placed$out
     ignored <- .ard_ignored_bind(ignored, placed$ignored)
+  } else if (!is.null(compare)) {
+    # no comparison record: the columns plan_compare() names, empty, as on
+    # a table of no row (#1181), so a header over them resolves
+    out <- .ard_compare_bind(out, .ard_compare_empty(compare, levels, sep, na,
+                                                     nrow(out), names(out)),
+                             compare, length(id_cols))
   }
   if (drop_label && !is.null(label_out)) out[[label_out]] <- NULL
   rownames(out) <- NULL
@@ -3704,6 +3761,15 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
   }
   vals[is.na(vals)] <- na
   vdf <- as.data.frame(vals, stringsAsFactors = FALSE, check.names = FALSE)
+  list(out = .ard_compare_bind(out, vdf, spec, n_id),
+       ignored = .ard_tally(cmp[unused, , drop = FALSE],
+                            "a comparison record no row or column takes"))
+}
+
+# plan_compare()'s columns `vdf` beside the table `out`: last, or first
+# after its `n_id` row-key and label columns.
+.ard_compare_bind <- function(out, vdf, spec, n_id) {
+  if (!ncol(vdf)) return(out)
   helper <- intersect(".sort_stat", names(out))
   body <- out[, setdiff(names(out), helper), drop = FALSE]
   res <- if (identical(spec$position, "first")) {
@@ -3711,9 +3777,32 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
           body[, setdiff(seq_along(body), seq_len(n_id)), drop = FALSE])
   } else cbind(body, vdf)
   if (length(helper)) res[[helper]] <- out[[helper]]
-  list(out = res,
-       ignored = .ard_tally(cmp[unused, , drop = FALSE],
-                            "a comparison record no row or column takes"))
+  res
+}
+
+# The names of plan_compare()'s columns: the spec's names, or with `by` one
+# comparison's value each (and the spec's name, with several).
+.ard_compare_names <- function(spec, by_values, sep) {
+  nm <- names(spec$cols)
+  if (is.null(spec$by)) return(nm)
+  unlist(lapply(by_values, function(v) if (length(nm) == 1L) v else
+    paste(v, nm, sep = sep)), use.names = FALSE)
+}
+
+# plan_compare()'s columns with no comparison record to fill them: `n` rows
+# of `na`, named from `levels` of the `by` column -- the only place a table
+# with no comparison record can read them; without them no `by` column is
+# made.  A name the table has already stops, as with records.
+.ard_compare_empty <- function(spec, levels, sep, na, n, have) {
+  b <- if (!is.null(spec$by)) as.character(unlist(levels[[spec$by]], use.names = FALSE))
+  new_cols <- .ard_compare_names(spec, b, sep)
+  clash <- intersect(new_cols, have)
+  if (length(clash)) {
+    .ard_stop(sprintf("plan_compare(): %s is a column of the table already.",
+                      paste(sQuote(clash), collapse = ", ")))
+  }
+  as.data.frame(matrix(na, n, length(new_cols), dimnames = list(NULL, new_cols)),
+                stringsAsFactors = FALSE, check.names = FALSE)
 }
 
 # plan_filter(): which long rows stay.  A record (a row's statistics in one
