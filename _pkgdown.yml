@@ -119,8 +119,11 @@ home:
 navbar:
   structure:
     left:  [intro, reference, articles, gallery, news]
-    right: [search, github]
+    right: [search, python, github]
   components:
+    python:
+      text: Python version
+      href: https://ichirio.github.io/rtfreporter-py/
     intro:
       text: Get started
       href: articles/rtfreporter.html
