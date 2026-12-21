@@ -144,7 +144,10 @@ slot, else the element's \code{latin}.  The document default also gives the
 document-level defaults Word uses for text that names no font (\verb{\\adeff},
 \verb{\\stshfdbch}, \verb{\\stshfloch}, \verb{\\stshfhich}, \verb{\\stshfbi}): each is the
 default's family for that class, so a default of one family names itself
-in all five, and Word does not put its own East Asian default in.  Use
+in all five, and Word does not put its own East Asian default in.  A
+style sheet of one Normal style names the same fonts per slot, ending in
+the latin one, so a paragraph mark that names no font (the document's
+last) takes them instead of Word's own Normal.  Use
 \code{font_lang} to tag a slot with its language, e.g.
 \code{rtf_document(font_table = list(list(name = c(latin = "Times New Roman", east_asian = "MS Mincho"))), font_lang = c(east_asian = "ja"))}.
 }
