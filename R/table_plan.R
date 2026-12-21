@@ -5089,7 +5089,10 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # no row to total, with plan_empty(): the Total column is a level of
   # plan_levels() (#1179), the table is its headers and the empty text
   if (!nrow(d) && length(.plan_resolve(plan, "empty"))) return(d)
-  cols <- as.character(unlist(plan$roles$cols, use.names = FALSE))
+  # plan_stat_groups()'s `.stat_group` is made later, in widen_ard(): no
+  # key a Total is read for, each group gets its Total column (#1212)
+  cols <- setdiff(as.character(unlist(plan$roles$cols, use.names = FALSE)),
+                  ".stat_group")
   if (!length(cols)) {
     .ard_stop("plan_total(): a Total column is read for a column key; this table has no cols.")
   }
@@ -5383,13 +5386,16 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # totals over (.plan_total_fold(), #1103, #1109) -- the data's own order
   # (the overall rows bound first) would otherwise place it
   tt <- .plan_total_spec(plan)
-  cols <- as.character(unlist(out$cols, use.names = FALSE))
+  all_cols <- as.character(unlist(out$cols, use.names = FALSE))
+  # `.stat_group` (plan_stat_groups()) is no key a Total is read for
+  # (.plan_total_rows(), #1212), but still a key under the one totalled
+  cols <- setdiff(all_cols, ".stat_group")
   if (!is.null(tt) && length(cols) && !identical(tt$direction %||% "cols", "rows")) {
     d <- plan$data
     for (key in cols[.plan_total_fold(d, cols, .plan_total_keys(plan, d, cols), tt$over)]) {
       lv <- out$levels[[key]]
       if (is.null(lv) && is.data.frame(d) && key %in% names(d) &&
-          (length(cols) > 1L || identical(tt$position, "first"))) {
+          (length(all_cols) > 1L || identical(tt$position, "first"))) {
         k <- d[[key]]
         lv <- if (is.factor(k)) levels(k) else
           .ard_first_seen(as.character(k[.plan_total_has(d, cols)]))
