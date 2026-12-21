@@ -23,10 +23,13 @@
 #' \tabular{lllll}{
 #'   **Setting** \tab **DM** \tab **AE** \tab **PK** \tab **LB** \cr
 #'   `stub` (hierarchy)           \tab -- \tab yes \tab yes \tab -- \cr
-#'   `group_col` / `group_by`     \tab yes \tab yes \tab yes \tab yes \cr
-#'   `blank_rows`                 \tab -- \tab yes \tab yes \tab yes \cr
+#'   `group_col` / `group_by`     \tab yes \tab yes \tab yes \tab -- \cr
+#'   `blank_rows`                 \tab -- \tab yes \tab yes \tab -- \cr
 #'   `split` / `max_rows`         \tab yes \tab yes \tab yes \tab -- \cr
+#'   `page_by` (a page per value) \tab -- \tab -- \tab -- \tab yes \cr
 #'   `drop_cols` (hidden carrier) \tab -- \tab -- \tab -- \tab yes \cr
+#'   `cell_format` (n, % aligned) \tab -- \tab yes \tab -- \tab yes \cr
+#'   `set_col_header()` (N=xx)    \tab -- \tab yes \tab -- \tab yes \cr
 #'   `set_decimal_split()`        \tab -- \tab -- \tab yes \tab -- \cr
 #'   `paginate_cols()` (too wide) \tab -- \tab -- \tab yes \tab -- \cr
 #'   `fmt_*()` before building    \tab -- \tab yes \tab yes \tab yes
@@ -46,7 +49,10 @@
 #' A two-level hierarchy (system organ class / preferred term) folded into one
 #' indented stub column, with a blank line between organ classes.  Because the
 #' stub merges `SOC` and `PT`, group detection reads the **indentation**
-#' (`group_by = "indent"`) rather than a column.
+#' (`group_by = "indent"`) rather than a column.  `cell_format =
+#' "count_paren_bare"` lines the counts and the percentages up in columns (a
+#' bare `"0"` on the count's digit), each arm's header carries its `N=xx`, and
+#' the footnote block's top border draws the rule under the table.
 #'
 #' @section PK -- concentrations:
 #'
@@ -57,9 +63,17 @@
 #'
 #' @section LB -- laboratory shift:
 #'
-#' Grouped by a column that is never printed -- the "carrier" idiom.  Name it
-#' in `group_col` **and** in `drop_cols`: the first makes it group the table,
-#' the second keeps it off the page.
+#' One parameter per page: baseline category down, post-baseline category
+#' across, by arm.  The parameter is a column that is never printed -- the
+#' "carrier" idiom.  Name it in `page_by` **and** in `drop_cols`: the first
+#' gives each parameter its own page, the second keeps it off the table.  The
+#' page header writes the parameter's name with `{PARAM}`, the page's value
+#' of that column.  Each arm's `N=xx` heads a "Worst Post-baseline" row over
+#' its Low / Normal / High, then a Total column; a Total row closes the table.
+#' The cells are n (%), lined up by `cell_format = "count_paren_bare"` on the
+#' count columns.  The denominator is the subjects in the arm with a baseline
+#' and at least one post-baseline value of the parameter -- the Total row's
+#' Total, which can be smaller than N -- and a footnote says so.
 #'
 #' @name rtfreporter-recipes
 #' @seealso [as_rtftables()] for the conversion, [rtf_tables()] for placement,
@@ -108,20 +122,27 @@
 #'   check.names = FALSE, stringsAsFactors = FALSE
 #' )
 #'
+#' big_n <- c(`Drug A` = 60L, `Drug B` = 58L)     # treated subjects per arm
+#' ae_hdr <- sprintf("%s\nN=%d\nn (%%)", names(big_n), big_n)
+#' names(ae_hdr) <- names(big_n)                  # a named patch: these columns
+#'
+#' ae_pages <- as_rtftables(ae,
+#'                  stub        = c("SOC", "PT"),  # the hierarchy DM does not have
+#'                  group_by    = "indent",        # groups are found by indentation
+#'                  blank_rows  = "between_groups",
+#'                  split       = "group_safe",
+#'                  max_rows    = 20,
+#'                  cell_format = "count_paren_bare",  # n and (%) in columns
+#'                  border      = "tfl") |>
+#'   set_col_header(ae_hdr)                       # "Drug A" / "N=60" / "n (%)"
+#'
 #' ae_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>
-#'   rtf_tables(
-#'     as_rtftables(ae,
-#'                  stub       = c("SOC", "PT"),   # the hierarchy DM does not have
-#'                  group_by   = "indent",         # groups are found by indentation
-#'                  blank_rows = "between_groups",
-#'                  split      = "group_safe",
-#'                  max_rows   = 20,
-#'                  border     = "tfl"),
+#'   rtf_tables(ae_pages,
 #'     titles = list(c("Table 14.3.1",
 #'                     "Adverse Events by System Organ Class and Preferred Term",
-#'                     "<Safety Analysis Set>")),
-#'     footnotes = list("Percentages use the number of treated subjects.")
-#'   )
+#'                     "<Safety Analysis Set>"))) |>
+#'   rtf_footnotes("Percentages use the number of treated subjects (N).",
+#'                 border = rtf_border(top = TRUE))  # the rule under the table
 #' generate_rtfreport(ae_doc, f, overwrite = TRUE)
 #'
 #' # ==========================================================================
@@ -157,28 +178,60 @@
 #' generate_rtfreport(pk_doc, f, overwrite = TRUE)
 #'
 #' # ==========================================================================
-#' # 4. LB -- laboratory shift, grouped by a column that is never printed.
+#' # 4. LB -- laboratory shift, n (%), one parameter per page, named at its top.
 #' # ==========================================================================
-#' lb <- data.frame(
-#'   PARAMCD  = c(rep("ALT", 3), rep("AST", 3)),   # carrier: groups, not printed
-#'   Baseline = rep(c("Normal", "Grade 1", "Grade 2"), 2),
-#'   Normal   = c("40", "5", "1", "38", "6", "2"),
-#'   `Grade 1`= c("8", "12", "3", "9", "11", "4"),
-#'   `Grade 2`= c("1", "4", "7", "2", "3", "6"),
-#'   check.names = FALSE, stringsAsFactors = FALSE
-#' )
+#' # Counts: baseline Low / Normal / High down, worst post-baseline Low / Normal
+#' # / High across, for the subjects with a baseline and at least one
+#' # post-baseline value of the parameter (fewer than N where some lack one).
+#' lb_counts <- list(
+#'   "Alanine Aminotransferase (U/L)" = list(
+#'     A = c(3, 2, 0,   1, 43, 3,   0, 2, 4),     # 58 of N=60
+#'     B = c(2, 1, 0,   2, 42, 2,   0, 3, 4)),    # 56 of N=58
+#'   "Aspartate Aminotransferase (U/L)" = list(
+#'     A = c(2, 3, 0,   0, 47, 2,   0, 1, 5),     # 60 of N=60
+#'     B = c(4, 0, 0,   1, 42, 3,   0, 2, 5)))    # 57 of N=58
+#' big_n <- c(A = 60L, B = 58L)
+#'
+#' # n (%) with a Total row and column; the denominator is the table's total
+#' shift_cells <- function(x) {
+#'   m <- matrix(x, 3, byrow = TRUE)
+#'   m <- cbind(m, rowSums(m))
+#'   m <- rbind(m, colSums(m))
+#'   ifelse(m == 0, "0", sprintf("%d (%.1f%%)", m, 100 * m / m[4, 4]))
+#' }
+#' cats <- c("Low", "Normal", "High", "Total")
+#' lb <- do.call(rbind, lapply(names(lb_counts), function(p) {
+#'   cells <- cbind(shift_cells(lb_counts[[p]]$A), shift_cells(lb_counts[[p]]$B))
+#'   colnames(cells) <- paste0(rep(c("A_", "B_"), each = 4), cats)
+#'   data.frame(PARAM = p, Baseline = cats, cells, stringsAsFactors = FALSE)
+#' }))
+#'
+#' lb_pages <- as_rtftables(lb,
+#'                          page_by     = "PARAM",   # a page per parameter ...
+#'                          drop_cols   = "PARAM",   # ... but never print it
+#'                          # PARAM and Baseline as they are; n (%) in columns
+#'                          cell_format = c(list(NULL, NULL),
+#'                                          rep(list("count_paren_bare"), 8)),
+#'                          border      = "tfl") |>
+#'   set_col_header(                               # rows top first
+#'     list(col_cell(c("A_Low", "A_Total"), sprintf("Drug A\nN=%d", big_n[["A"]])),
+#'          col_cell(c("B_Low", "B_Total"), sprintf("Drug B\nN=%d", big_n[["B"]]))),
+#'     list(col_cell(c("A_Low", "A_High"), "Worst Post-baseline"),
+#'          col_cell(c("B_Low", "B_High"), "Worst Post-baseline")),
+#'     c("Baseline", cats, cats))
 #'
 #' lb_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>
-#'   rtf_tables(
-#'     as_rtftables(lb,
-#'                  group_col  = "PARAMCD",   # group by it ...
-#'                  drop_cols  = "PARAMCD",   # ... but never print it
-#'                  blank_rows = "between_groups",
-#'                  border     = "tfl"),
-#'     titles = list(c("Table 14.4.1",
-#'                     "Shift from Baseline in Laboratory Grade",
-#'                     "<Safety Analysis Set>"))
-#'   )
+#'   rtf_section(header = rtf_header(rows = list(
+#'     c(l = "Parameter: {PARAM}")))) |>          # the page's PARAM value
+#'   rtf_tables(lb_pages,
+#'     titles = list(c("Table 14.3.4.1",
+#'                     "Shift from Baseline to Worst Post-baseline Category",
+#'                     "<Safety Analysis Set>"))) |>
+#'   rtf_footnotes(c(
+#'     "Low / Normal / High: the site's reference range categories.",
+#'     paste("Percentages use the subjects in the arm with a baseline and at",
+#'           "least one post-baseline value (the Total row's Total).")),
+#'     border = rtf_border(top = TRUE))
 #' generate_rtfreport(lb_doc, f, overwrite = TRUE)
 #'
 #' unlink(f)

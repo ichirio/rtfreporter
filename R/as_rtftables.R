@@ -273,8 +273,7 @@
 #' @param read_meta Controls metadata extraction from the source table:
 #'   \describe{
 #'     \item{`TRUE`}{(default) read everything in the table above.}
-#'     \item{`FALSE`}{use only the rendered body -- equivalent to the old
-#'       `paginate()`.  `NULL` is the same.}
+#'     \item{`FALSE`}{use only the rendered body.  `NULL` is the same.}
 #'     \item{a character vector}{of tokens, by source below.}
 #'   }
 #'   Anything else (`NA`, a number, two logicals, a token `NA`) is an
@@ -567,8 +566,7 @@
 #'   row), the whole group is moved to the next page; and a cut inside a group
 #'   is pulled back so at least `min_group_rows` of its rows go on to the next
 #'   page.  This prevents a lone group header being stranded at the foot of a
-#'   page with none (or too few) of its members.  Set to `0` to disable (the
-#'   previous behaviour).
+#'   page with none (or too few) of its members.  Set to `0` to disable.
 #' @param count_blank_rows Logical (default `FALSE`).  What `max_rows` counts.
 #'   \describe{
 #'     \item{`TRUE`}{`max_rows` is the number of rows the page **prints**:
@@ -617,7 +615,7 @@
 #'   what each one does, and the contract in `?fmt_right_align` for writing
 #'   your own.
 #' @param na Text to print for a **missing value** (default `""`, an empty
-#'   cell -- the previous behaviour).
+#'   cell).
 #'   \describe{
 #'     \item{Where}{Applied to every column, the row-label column included,
 #'       and **independently of `align_count_pct` / `cell_format`** -- those
@@ -789,7 +787,7 @@
 #'       separator (e.g. id columns such as `label`) keep their name on the
 #'       bottom (leaf) row with blank cells above.}
 #'     \item{Default}{Recognizes **both** built-in delimiters: `"____"`
-#'       (from `ydisctools::pivot_stats_wider()`) and `"___tlang_delim___"`
+#'       (used by some table tools) and `"___tlang_delim___"`
 #'       (tfrmt's column delimiter).}
 #'     \item{Your own}{Pass your own separator(s), a character vector, to
 #'       override, or `NULL` (or `character(0)`) to disable (use the plain
@@ -1053,38 +1051,28 @@ as_rtftables.default <- function(x,
     if (length(x) == 0L) return(list())
     in_names <- names(x)
     out <- list()
+    # Only the arguments the caller wrote are handed on (#1181), so each
+    # element reads its own defaults and sees the rest as missing: an
+    # rlistings listing, or a data frame with a listing spec, fills in
+    # `split`, `group_by` and `blank_row_first` only when left out
+    # (#1045, #1052), and a table_plan, which takes no argument, runs.
+    # The values are this call's own, already checked; the flat stub family
+    # has already been folded into the spec, so only the spec goes on.
+    given <- setdiff(intersect(names(match.call())[-1L], names(formals())),
+                     c("x", "..."))
+    args <- mget(given, inherits = FALSE)
+    if ("stub" %in% given) args["stub"] <- list(stub_spec_obj)
     for (i in seq_along(x)) {
-      # An rlistings listing fills in `split` and `group_by` only when the
-      # caller left them out (#1045), and so does a data frame given a
-      # `listing` or built by build_listing() (#1052), with `blank_row_first`
-      # as well; so they are left out here too.
-      lst_default <- .is_rlistings_tbl(x[[i]])
-      spec_default <- is.data.frame(x[[i]]) && !lst_default &&
-        (!is.null(listing) ||
-           !is.null(attr(x[[i]], "rtf_listing", exact = TRUE)))
-      args <- list(
-        read_meta = read_meta, max_rows = max_rows, split = split,
-        split_rows = split_rows, group_col = group_col, group_by = group_by,
-        page_by = page_by, sort_by = sort_by, sort_desc = sort_desc,
-        cont_label = cont_label, min_group_rows = min_group_rows,
-        blank_rows = blank_rows, blank_row_first = blank_row_first,
-        blank_row_end = blank_row_end, count_blank_rows = count_blank_rows,
-        align_count_pct = align_count_pct,
-        cell_format = cell_format, na = na,
-        collapse_repeats = collapse_repeats,
-        drop_cols = drop_cols, listing = listing,
-        # The flat family has already been folded into the spec, so only the
-        # spec is forwarded -- passing both would trip its own guard.
-        stub = stub_spec_obj,
-        header_sep = header_sep,
-        auto_width = auto_width, table_width_twips = table_width_twips,
-        border = border, style = style)
-      if ((lst_default || spec_default) && !split_given) args$split <- NULL
-      if ((lst_default || spec_default) && !group_by_given) {
-        args$group_by <- NULL
+      # `first_rows` is the row count of the FIRST page, so only the first
+      # element takes it; before #1178 a list ignored it, and the rest stay
+      # so.  A single table stops on `first_rows` with `page_by` or a custom
+      # `split` (paginate.R); a list ignored it on 0.9.0, so in exactly that
+      # case it is dropped here and the call still runs.
+      args_i <- args
+      if (i > 1L || !is.null(page_by) || is.function(split)) {
+        args_i$first_rows <- NULL
       }
-      if (spec_default && !blank_row_first_given) args$blank_row_first <- NULL
-      chunks <- do.call(as_rtftables, c(list(x[[i]]), args, list(...)))
+      chunks <- do.call(as_rtftables, c(list(x[[i]]), args_i, list(...)))
       if (!is.null(in_names) && nzchar(in_names[i])) {
         base <- in_names[i]
         if (length(chunks) == 1L) {
@@ -1280,7 +1268,7 @@ as_rtftables.default <- function(x,
     # Header from the column display names: a column's `label` attribute
     # (read_meta "labels" token, on by default) wins over its name, and the
     # resulting names feed the spanning-header reconstruction of delimited
-    # names (e.g. ydisctools "cohort1____trt1" or tfrmt
+    # names (e.g. "cohort1____trt1" or tfrmt
     # "cohort1___tlang_delim___trt1").  An explicit user `col_header`
     # (via ...) always wins, so skip then.
     if (is.null(kw$col_header) && is.null(user_args$col_header)) {
@@ -1496,6 +1484,13 @@ as_rtftables.default <- function(x,
       }
       if (!is.null(pmeta) && !is.null(rt$data)) {
         attr(rt$data, "rtf_paginate_meta") <- pmeta
+      }
+      # A page cut at `max_rows` is full: a page band that wraps may push its
+      # last rows onto an extra page (#1207, .band_wrap_message())
+      if (!is.null(max_rows) &&
+          !(is.character(split_mode) && split_mode %in% c("none", "rows"))) {
+        counted <- nrow(pg) + if (isTRUE(count_blank_rows)) length(blank_attr) else 0L
+        if (counted >= max_rows) attr(rt, "rtf_page_full") <- TRUE
       }
       if (!is.null(titles_block))    attr(rt, "rtf_titles")    <- titles_block
       if (!is.null(footnotes_block)) attr(rt, "rtf_footnotes") <- footnotes_block
@@ -1726,7 +1721,7 @@ as_rtftables.default <- function(x,
 #'
 #' my_header <- rtf_header(rows = list(c(l = "Study XYZ-001")))
 #' doc <- rtf_document() |>
-#'   rtf_section(secinfo = list(header = my_header)) |>
+#'   rtf_section(header = my_header) |>
 #'   rtf_tables(sections, auto_section = TRUE)
 #'
 #' @export

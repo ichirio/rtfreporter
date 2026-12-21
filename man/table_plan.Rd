@@ -34,7 +34,10 @@ A raw cards ARD is refused, with the line to write.}
 renamed \code{c(new = old)}.  The order of its values across the table is
 the ARD's (a factor's levels) unless \verb{plan_levels(<key> = c(...))}
 says otherwise.  Left out when the ARD has no group to spread (one
-arm): one column, \code{All} (see \code{\link[=widen_ard]{widen_ard()}}).}
+arm): one column, \code{All} (see \code{\link[=widen_ard]{widen_ard()}}).  On data with no row
+(an ARD of no record), a \code{cols} or \code{rows} key that is a plain name
+and no column of the data is made empty, so \code{\link[=plan_empty]{plan_empty()}} prints
+its sentence: a misspelled key is not caught then.}
 
 \item{rows}{The keys that go \strong{down} it, likewise.  Left out, the
 analysis variable is used (as \code{group}).
@@ -75,7 +78,7 @@ so here, once, instead of being asked again by every verb.  Name only
 the parts your frame calls something else.}
 
 \item{show_keys}{Row keys this table also shows \strong{as variables}.
-\code{NULL} (default): none, as before.
+\code{NULL} (default): none.
 \describe{
 \item{What it does}{A key's own counts
 (\code{cards::ard_tabulate(adsl, by = TRT, variables = SEX)}), which

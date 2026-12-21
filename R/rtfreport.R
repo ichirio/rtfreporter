@@ -156,6 +156,13 @@
 #' `rtf_header()` and `rtf_footer()` create structured header/footer objects
 #' that can be passed to `rtf_section()`.
 #'
+#' A band line longer than its cell wraps: nothing is cut, but the band then
+#' takes more lines than the page's rows (`max_rows`) were counted for, and a
+#' full page may spill its last rows onto an extra, unnumbered page.  When
+#' a line may wrap and a page of its section is full, [generate_rtfreport()]
+#' says so in a message, with the pages and by how much to lower `max_rows`
+#' (the widths are estimates; the pages are left as they are).
+#'
 #' @param rows The header (or footer) content, row by row: a single named
 #'   character vector for one row, or a `list` of them for several rows. Within
 #'   a row, the name of each element chooses its column:
@@ -590,21 +597,6 @@ rtf_footer <- function(rows,
 #' @param ... Additional arguments (unused).
 #'
 #' @return `x`, invisibly. Called for the side effect of printing the summary.
-#'
-#' @examples
-#' df  <- data.frame(Parameter = c("Age", "Sex"),
-#'                   Value = c("54.2 (11.3)", "31 (51.7%)"),
-#'                   stringsAsFactors = FALSE)
-#' doc <- rtf_document() |>
-#'   rtf_tables(rtftable(df, border = "tfl"),
-#'              titles = list("Table 14.1.1"))
-#'
-#' # generate_rtfreport() returns the rendered report invisibly, so capture it
-#' # to inspect what was written: how many pages, sections, titles.
-#' f   <- tempfile(fileext = ".rtf")
-#' rep <- generate_rtfreport(doc, f, overwrite = TRUE)
-#' print(rep)
-#' unlink(f)
 #'
 #' @export
 print.rtfreport <- function(x, ...) {

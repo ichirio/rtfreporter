@@ -9,7 +9,9 @@ plan_empty(
   text = "No subjects met the criteria.",
   when = NULL,
   position = NULL,
-  footnote = NULL
+  footnote = NULL,
+  border_top = NULL,
+  align = NULL
 )
 }
 \arguments{
@@ -27,14 +29,39 @@ what an earlier \code{plan_empty()} said):
 \item{\code{"no_rows"}}{no body row, after \code{\link[=plan_filter]{plan_filter()}}.}
 \item{\code{"overall_zero"}}{its overall row (\code{normalize_ard(overall = )})
 is 0 in every column.}
+\item{\code{"all_zero"}}{no body row, or every count is 0 in every
+column: the \code{n} of the categorical rows and the \code{N} of the
+continuous ones (a summary table, which has no overall row).  A
+table with no such count is not empty.  Not part of \code{"auto"}.}
+\item{\code{TRUE} or \code{FALSE}}{the caller's own judgment, made from
+what the table does not show (such as the number of subjects with
+a record, which the caller keeps out of the table): \code{TRUE} the
+table or listing is empty, whatever its rows; \code{FALSE} it is never
+empty, even with no body row (no sentence, no footnote).  One
+value; \code{NA} or several stop.}
 }}
 
 \item{position}{Where the row goes: \code{"last"} (after the rows: the
 overall row's 0 stays), \code{"first"} or \code{"replace"} (the row alone).
+A sentence that stands alone (\code{"replace"}, or no other row: a listing
+of no record) is the table with no column header: a rule under the
+titles and the sentence, one cell across the table's columns, so every
+empty table looks the same; titles, footnotes, page header and footer
+stay.  Beside other rows it is in the label column, under the header.
 Left out (\code{NULL}): \code{"last"}, or what an earlier \code{plan_empty()} said.}
 
 \item{footnote}{A line added to the table's footnotes when it is empty,
 after any \code{\link[=plan_footnotes]{plan_footnotes()}}; \code{NULL} (default) none.}
+
+\item{border_top}{A rule on top of the sentence's row, on an empty table
+only (a table that is not empty is unchanged).  Left out (\code{NULL}): a rule when the sentence stands alone
+(\code{position = "replace"}, or no other row: a listing of no record), or
+what an earlier \code{plan_empty()} said; \code{TRUE} always; \code{FALSE} never.}
+
+\item{align}{The sentence's alignment in its one cell across the table
+when it stands alone: \code{"left"}, \code{"center"} or \code{"right"}.  Left out
+(\code{NULL}): \code{"center"}, or what an earlier \code{plan_empty()} said.  Beside
+other rows the sentence is in the label column, aligned as it is.}
 }
 \value{
 The plan, with one more layer.
@@ -44,7 +71,9 @@ The plan, with one more layer.
 when it has no body row (every row filtered out by \code{\link[=plan_filter]{plan_filter()}}, or
 none in the data) or when its overall row is 0 in every column; a table
 that is not empty is as it was.  So one plan serves a study whether or
-not the events happened.
+not the events happened.  A 0-row ARD (no record at all) is such a table:
+its columns are the values \code{\link[=plan_levels]{plan_levels()}} gives the column key (the label
+column alone without), and the row says it is empty.
 }
 \examples{
 # Invented counts: no subject had a serious adverse event

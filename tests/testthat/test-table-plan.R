@@ -4175,3 +4175,26 @@ test_that("a guarded cell prints with the plan's digits, by row key value too (#
     plan_digits(continuous = c(mean = 2, sd = 3))
   expect_identical(tab(e)$A, c("31.23 (4.1)", "<0.2", "28.56 (3.3)"))
 })
+
+test_that("an inner key's span is one cell per value under each outer one (a Total-like column its own)", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  tot <- adsl
+  tot$TRT <- "Total"
+  ard <- cards::ard_stack(rbind(adsl, tot), .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))
+  d <- suppressMessages(normalize_ard(ard))
+  base <- table_plan(d, cols = c("TRT", "SEX"), rows = c(group = "variable")) |>
+    plan_cells(notes = FALSE) |> plan_cells("{n}") |>
+    plan_stub(name = "row_label", before = TRUE)
+  hdr <- data.frame(line = c(1, 1, 2, 2), cols = c("row_label", ".values"),
+                    span = c(NA, "TRT", NA, "SEX"), text = c("", "{col1}", "", "{col2}"))
+  ch <- suppressMessages(plan_apply(plan_col_header(base, header = hdr)))[[1L]]$col_header
+  top <- ch[[1L]]
+  expect_identical(vapply(top, `[[`, "", "label"),
+                   c("", "Placebo", "Total", "Xanomeline High Dose", "Xanomeline Low Dose"))
+  expect_identical(vapply(top[-1L], function(x) c(x$from, x$to), c(1L, 1L)),
+                   matrix(2:9, nrow = 2L))
+  expect_identical(unlist(ch[[2L]]), c("", rep(c("F", "M"), 4L)))
+})

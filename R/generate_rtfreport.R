@@ -1297,6 +1297,11 @@
     if (!is.na(v) && nzchar(as.character(v))) { txt <- as.character(v); break }
   }
   right <- cellx[length(cellx)]
+  # plan_empty()'s rule on a spanned sentence row that is not the page's
+  # first (its own field: a label row's cell borders stay as they were)
+  if (inherits(row_cell_styles$span_border, "rtf_border")) {
+    border_spec <- .merge_rtf_border(border_spec, row_cell_styles$span_border)
+  }
   cell_def <- paste0(.build_border_commands(border_spec, color_index_map),
                      valign_cmd, "\\cellx", right)
   content <- .data_cell_content(col_spec[[1L]], txt, 1L, row_cell_styles,
@@ -1667,6 +1672,8 @@
       hdr_spec    <- tbl$col_header_list[[df_i]]
       col_headers <- hdr_spec %||% list(names(df))
       n_this <- nrow(df)
+      # -1 is after the last row of each data frame (#1196)
+      blank_this <- unique(replace(blank_set, blank_set == -1L, n_this))
 
       # Slice the cell_styles window for this DF section.
       cs_section <- if (!is.null(cs_all) && row_offset < length(cs_all)) {
@@ -1682,7 +1689,7 @@
         hdr_h       = hdr_h,
         data_h      = data_h,
         blank_h     = blank_h,
-        blank_set   = blank_set,
+        blank_set   = blank_this,
         pad_l       = pad_l,
         pad_r       = pad_r,
         valign_cmd  = valign_cmd,
@@ -1831,7 +1838,7 @@
                                    doc_markup = character(0),
                                    font_index_map = list(),
                                    doc_pad_t = NULL, doc_pad_b = NULL,
-                                   table_align = "left") {
+                                   table_align = "left", band = FALSE) {
   if (is.null(hf) || length(hf$rows) == 0L) {
     return(character())
   }
@@ -1994,6 +2001,12 @@
       }
       if (!is.null(color_idx) && nzchar(txt)) {
         txt <- paste0("\\cf", as.integer(color_idx), " ", txt, "\\cf1 ")
+      }
+      # a page band's line that wraps is noted (#1207): said after the
+      # render when a page of the section is full (.band_wrap_message())
+      if (band && nzchar(txt)) {
+        .note_band_wrap(txt, cellx[i] - (if (i > 1L) cellx[i - 1L] else 0L) - pad_l - pad_r,
+                        hf[["font"]], hf_metrics$fs, is_footer, row_idx)
       }
       row <- paste0(row,
                     at, "\\li", pad_l, "\\ri", pad_r, hf_fs, " ", txt, "\\cell")
@@ -2589,7 +2602,7 @@
 #' @param file_path Output RTF file path.  `NULL` (default): the document's
 #'   own, `rtf_document(file = )`; one given here wins.
 #' @param overwrite Logical; whether to write over an existing file.  `TRUE`
-#'   (the default since 0.8.2.9039): a report program is run again and again,
+#'   (the default): a report program is run again and again,
 #'   as `write.csv()` and `ggsave()` write over theirs.  `FALSE` stops when the
 #'   file is there.  Anything but `TRUE` or `FALSE` is an error.
 #' @param program Overrides, for this one file, the program the document
@@ -2659,7 +2672,7 @@
 #'   c(l = "SD = Standard Deviation."),
 #'   c(l = "{PROGRAM_FULL}      Generated on: {DATETIME}")))
 #' doc <- rtf_document(program = "programs/t_dm.R") |>
-#'   rtf_section(page = 1, secinfo = list(footer = footer)) |>
+#'   rtf_section(page = 1, footer = footer) |>
 #'   rtf_tables(tbl)
 #' generate_rtfreport(doc, "t_dm.rtf")
 #' ```
@@ -2672,7 +2685,7 @@
 #' @examples
 #' df  <- data.frame(Parameter = "Age, Mean (SD)", Value = "75.1 (8.2)")
 #' doc <- rtf_document() |>
-#'   rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL)) |>
+#'   rtf_section(page = 1, header = NULL, footer = NULL) |>
 #'   rtf_tables(as_rtftables(df), titles = list("Table 14.1.1"))
 #'
 #' out <- tempfile(fileext = ".rtf")     # write to a temporary file
@@ -2686,10 +2699,10 @@
 #'   Placebo   = c("", "74.8 (8.1)", "", "40 (50.0)", "40 (50.0)"),
 #'   Drug      = c("", "75.4 (8.3)", "", "42 (52.5)", "38 (47.5)"))
 #' doc <- rtf_document(tokens = list(STUDY = "DEMO-01")) |>
-#'   rtf_section(page = 1, secinfo = list(
+#'   rtf_section(page = 1,
 #'     header = rtf_header(list(c(l = "Study {STUDY}",
 #'                                r = "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"))),
-#'     footer = rtf_footer(list(c(l = "Generated on: {DATETIME}"))))) |>
+#'     footer = rtf_footer(list(c(l = "Generated on: {DATETIME}")))) |>
 #'   rtf_tables(as_rtftables(dm),
 #'              titles = list(c("Table 14.1.1", "Demographics")),
 #'              footnotes = list("SD = Standard Deviation."))
@@ -2734,6 +2747,7 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
                                               "program_fallback")
   .run_ctx$program_done <- FALSE
   .run_ctx$text_border_warned <- FALSE
+  .run_ctx$band_wraps <- list()
   .run_ctx$time <- .resolve_render_time()
   .run_ctx$tokens <- .user_tokens(
     if (inherits(report, "rtf_document")) report$document$tokens)
@@ -2742,6 +2756,9 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
     .run_ctx$program_fallback <- NULL
     .run_ctx$program_done <- NULL
     .run_ctx$text_border_warned <- NULL
+    .run_ctx$band_wraps <- NULL
+    .run_ctx$band_section <- NULL
+    .run_ctx$band_font <- NULL
     .run_ctx$time <- NULL
     .run_ctx$tokens <- NULL
     .run_ctx$page_values <- NULL
@@ -2896,10 +2913,12 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   prev_header_hf <- NULL
   prev_footer_hf <- NULL
 
+  .run_ctx$band_font <- primary_font
   for (rs_idx in seq_along(resolved_sections)) {
     rs      <- resolved_sections[[rs_idx]]
     pg_from <- rs$from_page
     pg_to   <- rs$to_page
+    .run_ctx$band_section <- c(pg_from, pg_to)
 
     # Resolve header/footer with inheritance from previous section.
     cur_header_hf <- .normalize_hf(rs$header)
@@ -2965,7 +2984,7 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
         "\\footery",  footer_dist_twips
       ))
 
-      header_rtf <- .render_header_footer(cur_header_hf, writable_w, is_footer = FALSE,
+      header_rtf <- .render_header_footer(cur_header_hf, writable_w, is_footer = FALSE, band = TRUE,
                                           current_page = pg_for_hf, total_pages = total_pages,
                                           color_index_map = color_index_map,
                                           font_half_points = font_half_points,
@@ -2974,7 +2993,7 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
                                           doc_markup = doc_markup,
           font_index_map = font_index_map,
           doc_pad_t = doc_pad_t, doc_pad_b = doc_pad_b)
-      footer_rtf <- .render_header_footer(cur_footer_hf, writable_w, is_footer = TRUE,
+      footer_rtf <- .render_header_footer(cur_footer_hf, writable_w, is_footer = TRUE, band = TRUE,
                                           current_page = pg_for_hf, total_pages = total_pages,
                                           color_index_map = color_index_map,
                                           font_half_points = font_half_points,
@@ -3070,5 +3089,73 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
 
   lines <- c(lines, doc_cmd$document_close)
   writeLines(lines, con = file_path, useBytes = TRUE)
+  .band_wrap_message(report)
   invisible(file_path)
+}
+
+# -- A page band line that wraps (#1207) ---------------------------------------
+#
+# Rows a page are a count (`max_rows`), not a height, and nothing is measured
+# (rtf_layout()).  A header / footer line longer than its cell wraps, so the
+# band takes more lines than the page was cut for; on a page holding
+# `max_rows` rows that may push the last rows onto an extra, unnumbered page.
+# The lines are an estimate (text_width_in(), the band's font), so the message
+# says "may", and is said only when a page of the band's section is full.
+
+# While a band is written: note a cell whose text is wider than the cell.
+.note_band_wrap <- function(txt, width, font, fs, is_footer, row_idx) {
+  if (is.null(.run_ctx$band_wraps)) return(invisible(NULL))  # outside a render
+  plain <- gsub("\\\\[a-z]+-?[0-9]* ?", "", txt)
+  plain <- gsub("[{}]", "", plain)
+  w <- text_width_in(plain, font %||% .run_ctx$band_font, fs) * 1440
+  n <- as.integer(ceiling(w / max(1, width)))
+  if (n <= 1L) return(invisible(NULL))
+  .run_ctx$band_wraps[[length(.run_ctx$band_wraps) + 1L]] <- list(
+    band = if (is_footer) "footer" else "header", row = row_idx, lines = n,
+    pages = .run_ctx$band_section)
+  invisible(NULL)
+}
+
+# A page is full when one of its tables was cut at `max_rows` there
+# (as_rtftables() marks such a page: attr "rtf_page_full").
+.page_is_full <- function(page) {
+  any(vapply(.page_segments(page), function(s) {
+    isTRUE(attr(s[["content"]], "rtf_page_full", exact = TRUE))
+  }, logical(1L)))
+}
+
+# After the render: one message for the band lines that wrap where a page of
+# their section is full.
+.band_wrap_message <- function(report) {
+  wraps <- .run_ctx$band_wraps
+  if (!length(wraps)) return(invisible(NULL))
+  full <- which(vapply(report$pages, .page_is_full, logical(1L)))
+  if (!length(full)) return(invisible(NULL))
+  key <- vapply(wraps, function(w) paste(w$band, w$row), character(1L))
+  out <- character(0)
+  for (k in unique(key)) {
+    ws    <- wraps[key == k]
+    n     <- max(vapply(ws, function(w) w$lines, integer(1L)))
+    pages <- sort(unique(unlist(lapply(ws, function(w) {
+      full[full >= w$pages[1L] & full <= w$pages[2L]]
+    }))))
+    if (!length(pages)) next
+    out <- c(out, sprintf(
+      "  the page %s's line %d may take %d lines; full page%s %s: lower `max_rows` by %d",
+      ws[[1L]]$band, ws[[1L]]$row, n, if (length(pages) > 1L) "s" else "",
+      .page_list_text(pages), n - 1L))
+  }
+  if (!length(out)) return(invisible(NULL))
+  message(paste(c(
+    "A header / footer line may be longer than its cell, so it wraps, and the page may then spill its last rows onto an extra, unnumbered page (the widths are estimates):",
+    out), collapse = "\n"))
+  invisible(NULL)
+}
+
+# "1, 2, 5-9": page numbers, runs joined
+.page_list_text <- function(p) {
+  runs <- split(p, cumsum(c(1L, diff(p) != 1L)))
+  paste(vapply(runs, function(r) if (length(r) > 2L) paste0(r[1L], "-", r[length(r)])
+                                 else paste(r, collapse = ", "), character(1L)),
+        collapse = ", ")
 }

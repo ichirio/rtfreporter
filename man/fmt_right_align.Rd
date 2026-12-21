@@ -13,7 +13,7 @@ fmt_right_align(x, nbsp = " ", na = "")
 (U+00A0) so RTF / Word keep the alignment.  Pass \code{" "} for plain text.}
 
 \item{na}{Text to print for a missing value (\code{NA}, and \code{NaN} -- R counts it
-as missing).  The default \code{""} leaves the cell empty, as before.  A
+as missing).  The default \code{""} leaves the cell empty.  A
 non-empty token is right-justified with the other cells, so its right edge
 lines up with theirs.  \code{Inf} / \code{-Inf} are \strong{not} missing and print as
 \code{"Inf"} / \code{"-Inf"}.  See the \code{na} argument of \code{\link[=as_rtftables]{as_rtftables()}}.}

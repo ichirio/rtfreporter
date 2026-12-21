@@ -242,3 +242,77 @@ test_that("FT-PL1109-1 [FR-PL1002]: (#1109) two column keys by visit with the ar
   # Total row is said -- the stop names that, not missing overall rows
   expect_error(.t2c_tab(plan_total(p, direction = "both")), "no margins|one analysis")
 })
+
+# A shift table with every Total a template asks for (tflspec#1147): each
+# arm's Total column (records without ANRIND) and the arms' Total group
+# (records without TRT01A), the Total rows (margins) of both, the corners,
+# and the arms' N (BIGN) on its own
+.t2c_shift_all <- function() {
+  na <- NA_character_
+  lv <- c("L", "N", "H")
+  n <- list(ALT = list(A = rbind(c(2, 1, 0), c(1, 5, 1), c(0, 1, 2)),
+                       B = rbind(c(1, 1, 0), c(2, 4, 1), c(0, 2, 1))))
+  out <- .t2c_rec3(na, na, na, na, na, na, "TRT01A", c("A", "B"), "n", c(30, 28))
+  for (pm in names(n)) {
+    arms <- c(n[[pm]], list(Total = n[[pm]]$A + n[[pm]]$B))
+    for (a in names(arms)) {
+      m <- arms[[a]]                   # rows ANRIND, columns BNRIND
+      g1 <- if (a == "Total") na else "TRT01A"
+      l1 <- if (a == "Total") na else a
+      for (i in seq_along(lv)) {
+        out <- rbind(out, .t2c_rec3("PARAM", pm, g1, l1, "ANRIND", lv[i],
+                                    "BNRIND", lv, "n", m[i, ]))
+      }
+      out <- rbind(out,
+                   .t2c_rec3("PARAM", pm, g1, l1, na, na, "BNRIND", lv, "n", colSums(m)),
+                   .t2c_rec3("PARAM", pm, g1, l1, na, na, "ANRIND", lv, "n", rowSums(m)),
+                   .t2c_rec3(g1, l1, na, na, na, na, "PARAM", pm, "n", sum(m)))
+    }
+  }
+  suppressMessages(normalize_ard(out))
+}
+
+test_that("FT-PL1172-1 [FR-PL1006]: (#1172) over = both column keys: each arm's Total and the arms' Total group with its own Total, the Total row under all, labelled by row_label", {
+  nd <- .t2c_shift_all()
+  p <- table_plan(nd, cols = c("TRT01A", "ANRIND"), rows = c("PARAM", group = "variable")) |>
+    plan_cells("{n}", notes = FALSE)
+  both <- c("TRT01A", "ANRIND")
+  tab <- .t2c_tab(plan_total(p, direction = "both", row_label = "All categories", over = both))
+  expect_identical(.t2c_vals(tab),
+                   c("A____L", "A____N", "A____H", "A____Total",
+                     "B____L", "B____N", "B____H", "B____Total",
+                     "Total____L", "Total____N", "Total____H", "Total____Total"))
+  expect_identical(as.character(tab$label), c("L", "N", "H", "All categories"))
+  num <- function(k) as.numeric(tab[[k]])
+  # the Total group: the arms summed, column by column and in the Total row
+  for (v in c("L", "N", "H", "Total")) {
+    expect_identical(num(paste0("Total____", v)),
+                     num(paste0("A____", v)) + num(paste0("B____", v)), info = v)
+  }
+  # each Total column: its row's categories summed; the corner every subject
+  for (a in c("A", "B", "Total")) {
+    inner <- rowSums(sapply(paste0(a, "____", c("L", "N", "H")), num))
+    expect_identical(num(paste0(a, "____Total")), unname(inner), info = a)
+  }
+  expect_identical(tab$Total____Total[4L], "25")
+  # the arms' N is the header's only: no row or column of its own
+  expect_false(any(is.na(tab$PARAM)))
+  # row_label left out: the Total row is label's, as before
+  tl <- .t2c_tab(plan_total(p, direction = "both", label = "All", over = both))
+  expect_identical(as.character(tl$label), c("L", "N", "H", "All"))
+  expect_true("All____All" %in% .t2c_vals(tl))
+  # a later call's row_label wins; one that leaves it out keeps it
+  tw <- .t2c_tab(plan_total(plan_total(p, direction = "both", row_label = "X", over = both),
+                            position = "last"))
+  expect_identical(as.character(tw$label)[4L], "X")
+  expect_error(plan_total(p, row_label = ""), "row_label = ) is one text", fixed = TRUE)
+  # over left out: the innermost key with overall rows alone, as before
+  # (the records without the arm make no column)
+  t1 <- .t2c_tab(plan_total(p, direction = "both"))
+  expect_false(any(startsWith(.t2c_vals(t1), "Total____")))
+  # over names column keys only, each once
+  expect_error(.t2c_tab(plan_total(p, over = "PARAM")),
+               "plan_total(over = ): \"PARAM\" is no column key of this table", fixed = TRUE)
+  expect_error(plan_total(p, over = c("TRT01A", "TRT01A")), "names column keys, each once",
+               fixed = TRUE)
+})

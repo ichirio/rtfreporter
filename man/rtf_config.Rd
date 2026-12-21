@@ -60,7 +60,7 @@ wins). \code{font_table} and \code{color_table} are replaced as a whole.
 # Compose once, then render two paper-size variants from the SAME content.
 base <- rtf_document() |>
   rtf_tables(data.frame(Parameter = "Age", Value = "75.1")) |>
-  rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL))
+  rtf_section(page = 1, header = NULL, footer = NULL)
 
 letter <- base                                   # landscape Letter (default)
 a4     <- base |> rtf_config(page = rtf_page(paper_size = "A4"))

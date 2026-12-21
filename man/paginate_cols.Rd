@@ -115,7 +115,7 @@ The two are kept as shorthands.  The pages themselves are identical
 whatever the order; only the sequence differs.  See \emph{Page order}.
 
 \code{cut_by}, \code{every}, \code{keep}, \code{fit} and \code{order} are \code{\link[=plan_paginate_cols]{plan_paginate_cols()}}'s
-names (#594).}
+names.}
 }
 \value{
 A list of \code{\link[=rtftable]{rtftable()}} pages. Names are carried through unchanged --

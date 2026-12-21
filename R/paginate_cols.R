@@ -561,7 +561,7 @@
 #'   whatever the order; only the sequence differs.  See *Page order*.
 #'
 #'   `cut_by`, `every`, `keep`, `fit` and `order` are [plan_paginate_cols()]'s
-#'   names (#594).
+#'   names.
 #' @param ... Unused.
 #'
 #' @section Columns named `<group>__<item>`:
