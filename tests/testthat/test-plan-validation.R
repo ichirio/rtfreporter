@@ -170,7 +170,7 @@ test_that("FT-PL059 [FR-PL146]: plan_filter(by = KEY) judges the rows sharing KE
   expect_identical(together$B[together$row == "Mean (SD)"], "33.11 (5.30)")
 })
 
-test_that("FT-PL6811 [FR-PL1010]: plan_filter(by = KEY) keeps a group any of whose rows passes", {
+test_that("FT-PL6811 [FR-PL1020]: plan_filter(by = KEY) keeps a group any of whose rows passes", {
   # every row has its own n: P1 passes on its second row only, P2 on none
   d <- data.frame(
     TRT       = rep(c("A", "B"), each = 4),
