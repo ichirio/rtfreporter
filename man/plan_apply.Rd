@@ -33,9 +33,19 @@ declared, giving the RTF pages.}
 }}
 }
 \value{
-A data frame; for \code{stage = "args"} the resolved argument list;
-for \code{stage = "pages"} what \code{\link[=as_rtftables]{as_rtftables()}} and the steps after it
-return.
+Depends on \code{stage}:
+\itemize{
+\item \code{"auto"} (default): a data frame when the plan declares no
+display verb; otherwise, as for \code{"pages"}, a list of \code{rtftable}
+pages.  A listing plan (\code{\link[=plan_listing]{plan_listing()}}) and a plan whose only
+declaration is a display verb on a finished table also give the
+list of pages.
+\item \code{"input"} and \code{"table"}: a data frame.
+\item \code{"args"}: the resolved argument list, with elements \verb{$widen}
+and \verb{$rtf}.
+\item \code{"pages"}: what \code{\link[=as_rtftables]{as_rtftables()}} and the steps after it
+return, a list of \code{rtftable} pages.
+}
 }
 \description{
 Resolves an \code{\link[=table_plan]{table_plan()}}'s layers and runs the conversion.  \code{stage} stops

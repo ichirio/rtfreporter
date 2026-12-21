@@ -375,7 +375,7 @@ rtf_document <- function(font_table = NULL, color_table = NULL, page = NULL,
 #' # Compose once, then render two paper-size variants from the SAME content.
 #' base <- rtf_document() |>
 #'   rtf_tables(data.frame(Parameter = "Age", Value = "75.1")) |>
-#'   rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL))
+#'   rtf_section(page = 1, header = NULL, footer = NULL)
 #'
 #' letter <- base                                   # landscape Letter (default)
 #' a4     <- base |> rtf_config(page = rtf_page(paper_size = "A4"))
@@ -517,7 +517,7 @@ rtf_config <- function(doc, font_table = NULL, color_table = NULL, page = NULL,
 #'   [rtf_footnotes()]`(border = )` puts one on the first row.
 #' @param auto_section Logical.  When `TRUE` and `tables` is a **named**
 #'   list, each name is used as a per-section heading appended to the common
-#'   header defined by `rtf_section(secinfo = ...)` (called without a `page`
+#'   header defined by `rtf_section(header = ...)` (called without a `page`
 #'   argument).  `NULL` (default): what the pages say --- a plan's
 #'   `plan_paginate_group(heading_at = "section")` --- else `FALSE`.
 #'   \describe{
@@ -612,7 +612,7 @@ rtf_config <- function(doc, font_table = NULL, color_table = NULL, page = NULL,
 #'                  Value = c("78.0 (12.1)", "170 (9.5)"))
 #'
 #' doc <- rtf_document() |>
-#'   rtf_section(page = 1, secinfo = list(header = NULL, footer = NULL)) |>
+#'   rtf_section(page = 1, header = NULL, footer = NULL) |>
 #'   rtf_tables(
 #'     list(rtftable(t1, border = "tfl", col_rel_width = c(2, 1)),
 #'          rtftable(t2, border = "tfl", col_rel_width = c(2, 1))),

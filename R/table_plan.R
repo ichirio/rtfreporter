@@ -625,7 +625,7 @@
 #'   `NA` for a continuous variable, whose rows are named by the
 #'   [plan_cells()] template names (`"Mean (SD)"`).
 #' @param show_keys Row keys this table also shows **as variables**.
-#'   `NULL` (default): none, as before.
+#'   `NULL` (default): none.
 #'   \describe{
 #'     \item{What it does}{A key's own counts
 #'       (`cards::ard_tabulate(adsl, by = TRT, variables = SEX)`), which
@@ -3651,8 +3651,8 @@ plan_paginate_rows <- function(.plan, max_rows = NULL, split = NULL,
 #' @param border_group An [rtf_border()] drawn under the **last row of
 #'   each row group**, the groups [plan_row_group()]'s `mode` finds.  A
 #'   plan with no `plan_row_group()` has no groups, so nothing is drawn.
-#'   `NULL` (the default) draws nothing, and the table is written exactly
-#'   as before.  It is one
+#'   `NULL` (the default) draws nothing, and the table has no
+#'   such rule.  It is one
 #'   of the `border_*` zones, and goes with `border` as they do.
 #'   The rule goes to the group's last body row, not to a blank row
 #'   between groups, and a group cut by a page break has it under its
@@ -4493,9 +4493,19 @@ plan_after <- function(.plan, ...) {
 #'       declared, giving the RTF pages.}
 #'   }
 #'
-#' @return A data frame; for `stage = "args"` the resolved argument list;
-#'   for `stage = "pages"` what [as_rtftables()] and the steps after it
-#'   return.
+#' @return Depends on `stage`:
+#'   \itemize{
+#'     \item `"auto"` (default): a data frame when the plan declares no
+#'       display verb; otherwise, as for `"pages"`, a list of `rtftable`
+#'       pages.  A listing plan ([plan_listing()]) and a plan whose only
+#'       declaration is a display verb on a finished table also give the
+#'       list of pages.
+#'     \item `"input"` and `"table"`: a data frame.
+#'     \item `"args"`: the resolved argument list, with elements `$widen`
+#'       and `$rtf`.
+#'     \item `"pages"`: what [as_rtftables()] and the steps after it
+#'       return, a list of `rtftable` pages.
+#'   }
 #'
 #' @examples
 #' if (requireNamespace("cards", quietly = TRUE)) {

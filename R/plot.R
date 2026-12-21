@@ -124,9 +124,10 @@ plot.rtf_table_border <- function(x, ...) {
 #'
 #' @examples
 #' tbl <- rtftable(data.frame(Parameter = "Age", Value = "75.1"), border = "tfl")
-#' if (interactive()) {
-#'   plot(tbl)      # a quick on-screen preview of the table layout
-#' }
+#' # Drawn on a file device here; on screen, just call plot(tbl).
+#' grDevices::pdf(tempfile(fileext = ".pdf"))
+#' plot(tbl)      # a quick preview of the table layout
+#' grDevices::dev.off()
 #' @export
 plot.rtftable <- function(x, width = 8, ...) {
   oldpar <- graphics::par(mar = c(2, 2, 3, 2), xpd = NA)
@@ -216,9 +217,10 @@ plot.rtftable <- function(x, width = 8, ...) {
 #' @examples
 #' doc <- rtf_document() |>
 #'   rtf_tables(data.frame(Parameter = "Age", Value = "75.1"))
-#' if (interactive()) {
-#'   plot(doc)      # preview the document's pages on screen
-#' }
+#' # Drawn on a file device here; on screen, just call plot(doc).
+#' grDevices::pdf(tempfile(fileext = ".pdf"))
+#' plot(doc)      # preview the document's pages
+#' grDevices::dev.off()
 #' @export
 plot.rtf_document <- function(x, max_pages = 12L, ...) {
   n_total <- length(x$contents)

@@ -25,7 +25,8 @@ grey.
 \examples{
 doc <- rtf_document() |>
   rtf_tables(data.frame(Parameter = "Age", Value = "75.1"))
-if (interactive()) {
-  plot(doc)      # preview the document's pages on screen
-}
+# Drawn on a file device here; on screen, just call plot(doc).
+grDevices::pdf(tempfile(fileext = ".pdf"))
+plot(doc)      # preview the document's pages
+grDevices::dev.off()
 }

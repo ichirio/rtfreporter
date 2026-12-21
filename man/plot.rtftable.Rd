@@ -26,7 +26,8 @@ default).
 }
 \examples{
 tbl <- rtftable(data.frame(Parameter = "Age", Value = "75.1"), border = "tfl")
-if (interactive()) {
-  plot(tbl)      # a quick on-screen preview of the table layout
-}
+# Drawn on a file device here; on screen, just call plot(tbl).
+grDevices::pdf(tempfile(fileext = ".pdf"))
+plot(tbl)      # a quick preview of the table layout
+grDevices::dev.off()
 }
