@@ -115,8 +115,10 @@ test_that("without font_lang every entry stays ANSI", {
     "{\\fonttbl{\\f0\\fnil\\fcharset0 Courier New;}",
     "{\\f1\\fnil\\fcharset0 Times New Roman;}",
     "{\\f2\\fnil\\fcharset0 MS Mincho;}}"))
-  # and no language word is written anywhere
-  expect_false(any(grepl("\\\\(lang|langfe|alang|deflangfe)[0-9]", l[-1L])))
+  # and no language word is written anywhere but the style sheet's Normal
+  # style, which says \\lang1033 (#1224)
+  body <- l[-1L][!startsWith(l[-1L], "{\\stylesheet")]
+  expect_false(any(grepl("\\\\(lang|langfe|alang|deflangfe)[0-9]", body)))
 })
 
 test_that("every language maps to its charset", {
@@ -282,6 +284,47 @@ test_that("FT-DC6806 [FR-DC390]: a document font without slots writes \\adeff an
   expect_equal(l[1L], paste0(
     "{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1033\\adeff0\\stshfdbch1",
     "\\stshfloch0\\stshfhich0\\stshfbi0\\deflangfe1041\\uc1"))
+})
+
+test_that("FT-DC6809 [FR-DC393]: the style sheet's Normal style names the document default's fonts, ending in the latin font", {
+  ss <- function(l) .line_of(l, "{\\stylesheet")
+  # one latin font: its index in every slot, no \\langfe; right after the
+  # colour table
+  l <- .run_slots(rtf_document(font_table = list(list(name = "Courier New"))) |>
+                    rtf_tables(rtftable(.ja_df())))
+  expect_equal(ss(l), paste0("{\\stylesheet{\\ql\\li0\\ri0\\af0\\fs18\\lang1033",
+                             "\\hich\\af0\\dbch\\af0\\loch\\f0 Normal;}}"))
+  expect_equal(which(startsWith(l, "{\\stylesheet")),
+               which(startsWith(l, "{\\colortbl")) + 1L)
+  # the document's size
+  l <- .run_slots(rtf_document(font_table = list(list(name = "Courier New")),
+                               style = rtf_style(font_size_half_points = 20)) |>
+                    rtf_tables(rtftable(.ja_df())))
+  expect_match(ss(l), "\\af0\\fs20\\lang1033", fixed = TRUE)
+  # a latin and an East Asian font: each slot its own, \\langfe of the
+  # Japanese font, the latin font last
+  l <- .run_slots(rtf_document(font_table = list(list(name = .ja)),
+                               font_lang = c(east_asian = "ja")) |>
+                    rtf_tables(rtftable(.ja_df())))
+  expect_equal(ss(l), paste0("{\\stylesheet{\\ql\\li0\\ri0\\af0\\fs18\\lang1033",
+                             "\\langfe1041\\hich\\af0\\dbch\\af1\\loch\\f0 Normal;}}"))
+  # without font_lang the family's own language (a known Japanese family)
+  l <- .run_slots(rtf_document(font_table = list(list(name = .ja))) |>
+                    rtf_tables(rtftable(.ja_df())))
+  expect_match(ss(l), "\\lang1033\\langfe1041\\hich\\af0\\dbch\\af1\\loch\\f0",
+               fixed = TRUE)
+  # four slots: complex, high-ANSI, East Asian and latin each their own
+  four <- c(latin = "Arial", east_asian = "MS Gothic", complex = "Arial Unicode",
+            hansi = "Calibri")
+  l <- .run_slots(rtf_document(font_table = list(list(name = four))) |>
+                    rtf_tables(rtftable(.ja_df())))
+  expect_equal(ss(l), paste0("{\\stylesheet{\\ql\\li0\\ri0\\af3\\fs18\\lang1033",
+                             "\\langfe1041\\hich\\af1\\dbch\\af2\\loch\\f0 Normal;}}"))
+  # a single Japanese font: that font in every slot, with \\langfe1041
+  l <- .run_slots(rtf_document(font_table = list(list(name = "\uff2d\uff33 \u660e\u671d"))) |>
+                    rtf_tables(rtftable(.ja_df())))
+  expect_equal(ss(l), paste0("{\\stylesheet{\\ql\\li0\\ri0\\af0\\fs18\\lang1033",
+                             "\\langfe1041\\hich\\af0\\dbch\\af0\\loch\\f0 Normal;}}"))
 })
 
 test_that("options(rtfreporter.font =, rtfreporter.font_lang =) set the default", {

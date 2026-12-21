@@ -402,13 +402,9 @@
 # Without them Word takes its own East Asian default (Yu Mincho in Japanese
 # Word) for text that names no font, such as the final paragraph mark.
 .font_header_rtf <- function(header_open, map) {
-  default <- attr(map, "default", exact = TRUE)
   lcid    <- attr(map, "lcids", exact = TRUE)
   if (is.null(lcid)) return(header_open)
-  cs   <- attr(map, "charsets", exact = TRUE)
-  keys <- stats::setNames(rep_len(.font_spec_keys(default, cs), length(.FONT_SLOTS)),
-                          .FONT_SLOTS)
-  i <- function(s) as.integer(map[[match(keys[[s]], names(map))]])
+  i <- function(s) .font_default_index(map)[[s]]
   extra <- sprintf("\\adeff%d\\stshfdbch%d\\stshfloch%d\\stshfhich%d\\stshfbi%d",
                    i("complex"), i("east_asian"), i("latin"), i("hansi"),
                    i("complex"))
@@ -423,6 +419,60 @@
     extra <- paste0(extra, "\\adeflang", lcid[["complex"]])
   }
   sub("\\uc1", paste0(extra, "\\uc1"), header_open, fixed = TRUE)
+}
+
+# The font-table index of the family the document default gives each slot
+# (latin / hansi / east_asian / complex): for a default of one family, its
+# own index in all four.
+.font_default_index <- function(map) {
+  default <- attr(map, "default", exact = TRUE)
+  cs   <- attr(map, "charsets", exact = TRUE)
+  keys <- rep_len(.font_spec_keys(default, cs), length(.FONT_SLOTS))
+  stats::setNames(as.integer(unlist(map[match(keys, names(map))])), .FONT_SLOTS)
+}
+
+# The RTF style sheet: one Normal style that names the document default's
+# fonts in Word's run form, and the document's font size (#1224).  Word gives
+# a paragraph mark that names no font (the document's last one) the Normal
+# style's fonts; with no style sheet that is Word's own Normal, whose fonts
+# are Yu Mincho in Japanese Word.  The words, in the order Word writes a run:
+#   \af       the complex-script font
+#   \fs       the document's font size
+#   \lang     the latin language (font_lang latin), else 1033
+#   \langfe   the East Asian language, only when the East Asian font has one:
+#             font_lang east_asian, else the East Asian code page its name is
+#             written in or a known East Asian family (MS Mincho: 1041)
+#   \hich\af  the high-ANSI font, \dbch\af the East Asian font, \loch\f
+#             the latin font, last, so the style ends in the latin font
+# A default of one family names its own index in every slot.  It sets no
+# spacing or anything else, so the text is laid out as before.
+.font_stylesheet_rtf <- function(map, fs_cmd) {
+  i    <- .font_default_index(map)
+  lcid <- attr(map, "lcids", exact = TRUE) %||% .slot_lang_info(NULL, "lcid")
+  lang <- if (is.na(lcid[["latin"]])) 1033L else lcid[["latin"]]
+  fe   <- lcid[["east_asian"]]
+  if (is.na(fe)) fe <- .font_ea_lcid(names(map)[match(i[["east_asian"]], unlist(map))],
+                                     attr(map, "charsets", exact = TRUE))
+  sprintf(paste0("{\\stylesheet{\\ql\\li0\\ri0\\af%d%s\\lang%d%s",
+                 "\\hich\\af%d\\dbch\\af%d\\loch\\f%d Normal;}}"),
+          i[["complex"]], fs_cmd, lang,
+          if (is.na(fe)) "" else paste0("\\langfe", fe),
+          i[["hansi"]], i[["east_asian"]], i[["latin"]])
+}
+
+# The LCID of the East Asian language a font-table entry is written for: the
+# charset its name is written in (an East Asian name), else that of a known
+# East Asian family given by its Latin name (MS Mincho); NA for any other.
+.font_ea_lcid <- function(key, charsets) {
+  if (is.null(key) || is.na(key)) return(NA_integer_)
+  k  <- .split_font_key(key)
+  cs <- .font_name_rtf(k$name, k$charset, charsets[["east_asian"]] %||% 0L)$charset
+  if (!cs %in% c(128L, 134L, 136L, 129L)) {
+    known <- match(k$name, .FONT_CJK_KNOWN$alt)
+    cs <- if (is.na(known)) 0L else .FONT_CJK_KNOWN$charset[[known]]
+  }
+  lcid <- c("128" = 1041L, "134" = 2052L, "136" = 1028L, "129" = 1042L)[as.character(cs)]
+  if (is.na(lcid)) NA_integer_ else unname(lcid)
 }
 
 # The \fN an element needs.  "" when it wants the document default (index 0),

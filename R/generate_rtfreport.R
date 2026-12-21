@@ -2811,11 +2811,18 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   color_table_str <- .build_color_table_rtf(doc_colors)
   color_index_map <- .build_color_index_map(doc_colors)
 
+  # The document's font size: the style sheet's Normal style, the page
+  # settings and every header / footer group (below) take it.
+  font_half_points <- as.integer(doc$default_format$font_size_half_points %||%
+                                    .opt("rtfreporter.font_size_half_points"))
+  fs_cmd           <- paste0("\\fs", font_half_points)
+
   lines <- c(
     .font_header_rtf(doc_cmd$rtf_header_open, font_index_map),
     .build_font_table_rtf(
       doc_fonts, attr(font_index_map, "charsets", exact = TRUE)[["east_asian"]]),
     color_table_str,
+    .font_stylesheet_rtf(font_index_map, fs_cmd),
     .cmd_fmt(doc_cmd$page_settings_template, list(
       width_twips           = page_defaults$width_twips,
       height_twips          = page_defaults$height_twips,
@@ -2839,9 +2846,7 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   # document-level \fs, so the viewer falls back to its built-in default
   # (typically \fs24 = 12 pt).  Prepending the same \fs here keeps the
   # font size consistent with the body text.
-  font_half_points <- as.integer(doc$default_format$font_size_half_points %||%
-                                    .opt("rtfreporter.font_size_half_points"))
-  fs_cmd           <- paste0("\\fs", font_half_points)
+  # (font_half_points / fs_cmd: set above, with the style sheet)
 
   # Document-wide style defaults (row height, cell padding): the layer between
   # an element's own setting and the font-aware / resource baseline.  Resolved
