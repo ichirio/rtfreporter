@@ -171,16 +171,25 @@ tbl <- adsl |>
                              median = 1, min = 0, max = 0)))
 # (No modify_header: rtfreporter supplies the shared column header below.)
 
+# gtsummary marks each arm's header with footnote 1 ("n (%)"); the shared
+# header replaces gtsummary's, so it carries that mark itself:
+gts_col_header <- c("Characteristic",
+                    paste0(arm_levels, "\nN = ", as.integer(arm_n), "^{1}"))
+
 # align_count_pct lines up the "n (xx.x%)" cells; the shared furniture supplies
 # the header / spec / widths.  Now render straight to RTF:
 pages <- as_rtftables(tbl, read_meta = TRUE, align_count_pct = TRUE,
-                      col_header = dm_col_header, col_spec = dm_col_spec,
+                      col_header = gts_col_header, col_spec = dm_col_spec,
                       col_rel_width = dm_widths, blank_rows = "between_groups")
 doc <- rtf_document(page = list(paper_size = "letter", orientation = "landscape")) |>
   rtf_section(page = 1, header = dm_header, footer = dm_footer) |>
   rtf_tables(pages)
 generate_rtfreport(doc, "dm_gtsummary.rtf", overwrite = TRUE)
 ```
+
+A `col_header` of your own replaces the source table's header, so write its
+footnote marks yourself: here `^{1}` after each arm's N, which the footnote
+"n (%)" that gtsummary adds refers to.
 
 ```{r img-gtsummary, eval = TRUE, echo = FALSE, out.width = "100%", purl = FALSE}
 .snapshot("dm_gtsummary.png", "DM summary via gtsummary")
@@ -210,7 +219,7 @@ tbl <- tbl_ard_summary(
                    all_categorical() ~ "{n} ({p}%)"))
 
 pages <- as_rtftables(tbl, read_meta = TRUE, align_count_pct = TRUE,
-                      col_header = dm_col_header, col_spec = dm_col_spec,
+                      col_header = gts_col_header, col_spec = dm_col_spec,
                       col_rel_width = dm_widths, blank_rows = "between_groups")
 doc <- rtf_document(page = list(paper_size = "letter", orientation = "landscape")) |>
   rtf_section(page = 1, header = dm_header, footer = dm_footer) |>

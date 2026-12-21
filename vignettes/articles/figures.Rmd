@@ -80,16 +80,25 @@ then `rtf_figures()`.
 ```{r ggplot-figure}
 library(ggplot2)
 
+# invented summary statistics: the change from baseline is 0 at week 0
 dat <- data.frame(
   week = rep(0:12, 2),
-  arm  = rep(c("Placebo", "Drug"), each = 13),
-  mean = c(seq(0, 6,  length.out = 13) + rnorm(13, 0, 0.2),
-           seq(0, 11, length.out = 13) + rnorm(13, 0, 0.2))
+  arm  = rep(c("Placebo", "Drug"), each = 13)
 )
+dat$mean <- ifelse(dat$arm == "Drug", 0.9, 0.5) * dat$week +
+  ifelse(dat$week == 0, 0, rnorm(nrow(dat), 0, 0.2))
+dat$se   <- ifelse(dat$week == 0, 0, 0.4 + 0.05 * dat$week)
 
+dodge <- position_dodge(width = 0.4)
 p <- ggplot(dat, aes(week, mean, colour = arm)) +
-  geom_line(linewidth = 0.7) +
-  labs(x = "Study week", y = "Mean change from baseline", colour = NULL) +
+  geom_line(linewidth = 0.7, position = dodge) +
+  geom_point(size = 1.5, position = dodge) +
+  geom_errorbar(aes(ymin = mean - se, ymax = mean + se), width = 0.3,
+                position = dodge) +
+  scale_x_continuous(breaks = 0:12) +
+  labs(x = "Study week",
+       y = "Mean (SE) change from baseline\nin symptom score",
+       colour = NULL) +
   theme_minimal(base_size = 11) +
   theme(legend.position = "bottom")
 
@@ -99,13 +108,13 @@ doc <- rtf_document(
   rtf_section(
     header = rtf_header(list(
       c(l = "Ichirio Pharma",                      r = "DRAFT"),
-      c(l = "Protocol: {STUDY} (CDISC pilot data)", r = "Page {PAGE} of {TOTAL_PAGES}"),
+      c(l = "Protocol: {STUDY}",                   r = "Page {PAGE} of {TOTAL_PAGES}"),
       c(c = ""),
       c(c = "Figure 14.2.1"),
-      c(c = "Mean Change from Baseline by Week"),
+      c(c = "Mean (SE) Change from Baseline in Symptom Score by Week"),
       c(c = "<Full Analysis Set>"))),
     footer = rtf_footer(list(
-      c(l = "Error bars omitted for clarity."),
+      c(l = "SE = standard error; the bars are the mean +/- 1 SE."),
       c(l = "{PROGRAM_FULL}    Generated on: {DATETIME}")))) |>
   rtf_figures(list(p))
 
@@ -141,25 +150,34 @@ The function is the escape hatch, and the natural way to give base graphics --
 which draw as a side effect and leave no object to pass:
 
 ```{r function-figure}
-fig <- rtfplot(function() {
-  boxplot(mpg ~ cyl, data = mtcars, xlab = "Cylinders", ylab = "MPG")
-})
+# invented ALT values at week 12, one per subject
+alt <- data.frame(
+  arm   = factor(rep(c("Placebo", "Drug"), each = 40),
+                 levels = c("Placebo", "Drug")),
+  value = round(c(rlnorm(40, log(24), 0.35), rlnorm(40, log(27), 0.40)))
+)
+alt_box <- function() {
+  boxplot(value ~ arm, data = alt, xlab = "", ylab = "ALT (U/L) at Week 12")
+}
+
+fig <- rtfplot(alt_box)
 fig
 ```
 
 ```{r, echo = FALSE, fold = FALSE}
 .keep(rtf_document(
-  program = "/studies/XYZ-001/programs/tfl/f_mpg.R",
+  program = "/studies/XYZ-001/programs/tfl/f_alt_box.R",
   tokens  = list(STUDY = "XYZ-001")) |>
   rtf_section(
     header = rtf_header(list(
       c(l = "Ichirio Pharma",                      r = "DRAFT"),
-      c(l = "Protocol: {STUDY} (CDISC pilot data)", r = "Page {PAGE} of {TOTAL_PAGES}"),
+      c(l = "Protocol: {STUDY}",                   r = "Page {PAGE} of {TOTAL_PAGES}"),
       c(c = ""),
-      c(c = "Figure 14.2.3"),
-      c(c = "Miles per Gallon by Number of Cylinders"),
-      c(c = "<All Vehicles>"))),
+      c(c = "Figure 14.2.2"),
+      c(c = "Alanine Aminotransferase (U/L) at Week 12 by Treatment"),
+      c(c = "<Safety Analysis Set>"))),
     footer = rtf_footer(list(
+      c(l = "Box: 25th to 75th percentile; line: median; whiskers: the furthest values within 1.5 x IQR."),
       c(l = "{PROGRAM_FULL}    Generated on: {DATETIME}")))) |> rtf_figures(fig),
       "fg_function.rtf")
 .shot("fg_function.png")
@@ -289,20 +307,36 @@ and may not be given with it.
 They share the page model, so a document is a sequence of content pages:
 
 ```{r mixed}
+# ALT at week 12 summarised by arm (alt is the box plot's data)
+stats <- function(x) c(length(x), sprintf("%.1f (%.2f)", mean(x), sd(x)),
+                       sprintf("%.1f", median(x)),
+                       sprintf("%.0f, %.0f", min(x), max(x)))
+alt_tbl <- data.frame(
+  Statistic = c("n", "Mean (SD)", "Median", "Min, Max"),
+  Placebo   = stats(alt$value[alt$arm == "Placebo"]),
+  Drug      = stats(alt$value[alt$arm == "Drug"])
+)
+alt_title <- c("Table 14.3.4.2",
+               "Summary of Alanine Aminotransferase (U/L) at Week 12",
+               "<Safety Analysis Set>")
+
 report <- rtf_document(
-  program = "/studies/XYZ-001/programs/tfl/t_f_vehicles.R",
+  program = "/studies/XYZ-001/programs/tfl/t_f_alt.R",
   tokens  = list(STUDY = "XYZ-001")) |>
   rtf_section(
     header = rtf_header(list(
       c(l = "Ichirio Pharma",                      r = "DRAFT"),
-      c(l = "Protocol: {STUDY} (CDISC pilot data)", r = "Page {PAGE} of {TOTAL_PAGES}"))),
+      c(l = "Protocol: {STUDY}",                   r = "Page {PAGE} of {TOTAL_PAGES}"))),
     footer = rtf_footer(list(
       c(l = "{PROGRAM_FULL}    Generated on: {DATETIME}")))) |>
-  rtf_tables(list(head(mtcars[, 1:4], 8)),
-             titles = list(c("Table 14.1.1", "Vehicle characteristics"))) |>
-  rtf_figures(list(p, function() hist(mtcars$mpg, main = NULL, xlab = "MPG")),
-              titles = list(c("Figure 14.2.1", "Mean change by week"),
-                            c("Figure 14.2.2", "Distribution of MPG")))
+  rtf_tables(list(alt_tbl), titles = list(alt_title)) |>
+  rtf_figures(list(p, alt_box),
+              titles = list(c("Figure 14.2.1",
+                              "Mean (SE) Change from Baseline in Symptom Score by Week",
+                              "<Full Analysis Set>"),
+                            c("Figure 14.2.2",
+                              "Alanine Aminotransferase (U/L) at Week 12 by Treatment",
+                              "<Safety Analysis Set>")))
 
 out <- file.path(tempdir(), "figures.rtf")
 generate_rtfreport(report, out, overwrite = TRUE)
@@ -328,9 +362,10 @@ page (`rtf_layout()` shows how the pages fall).
 
 ```{r figure-under-table}
 doc <- rtf_document() |>
-  rtf_tables(list(head(mtcars[, 1:4], 8)),
-             titles = list(c("Table 14.1.1", "Vehicle characteristics"))) |>
-  rtf_figures(p, titles = list(c("Figure 14.2.1", "Mean change by week")),
+  rtf_tables(list(alt_tbl), titles = list(alt_title)) |>
+  rtf_figures(alt_box,
+              titles = list(c("Figure 14.2.2",
+                              "Alanine Aminotransferase (U/L) at Week 12 by Treatment")),
               height_twips = 4320L, page_break = FALSE)   # 3 in high
 rtf_layout(doc)
 ```

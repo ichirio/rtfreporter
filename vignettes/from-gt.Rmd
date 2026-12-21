@@ -102,15 +102,23 @@ returns a list of ready-to-render `rtftable()` objects -- one per page:
 ```{r}
 library(gt)
 
-g <- gt(head(mtcars, 3)) |>
-  cols_label(mpg = "MPG", cyl = "Cyl", disp = "Disp", hp = "HP",
-             drat = "Drat", wt = "WT", qsec = "QSec",
-             vs = "VS", am = "AM", gear = "Gear", carb = "Carb") |>
+# invented summary statistics
+dm <- data.frame(
+  stat    = c("Age (years), mean (SD)", "Female, n (%)",
+              "Weight (kg), mean (SD)"),
+  placebo = c("54.2 (11.3)", "14 (46.7%)", "78.4 (14.2)"),
+  drug    = c("56.8 (10.1)", "17 (56.7%)", "76.9 (13.5)"),
+  total   = c("55.5 (10.7)", "31 (51.7%)", "77.7 (13.8)")
+)
+
+g <- gt(dm) |>
+  cols_label(stat = "Characteristic", placebo = "Placebo (N=30)",
+             drug = "Drug (N=30)", total = "Total (N=60)") |>
   tab_header(
     title    = "Table 14.1.1",
     subtitle = "Demographics and baseline characteristics"
   ) |>
-  tab_source_note("Source: built-in mtcars dataset.")
+  tab_source_note("Source: ADSL (invented example data).")
 
 pages <- as_rtftables(g)          # read_meta = TRUE by default
 length(pages)                      # one page here
@@ -253,9 +261,9 @@ ae <- data.frame(
 ae_gt <-
   gt(ae, groupname_col = "SOC", rowname_col = "PT") |>
   cols_label(PT = "Preferred Term",
-             Placebo_n = "Placebo",
-             Active_n  = "Active",
-             Total_n   = "Total") |>
+             Placebo_n = "Placebo (N=30)",
+             Active_n  = "Active (N=30)",
+             Total_n   = "Total (N=60)") |>
   tab_stubhead(label = "SOC / PT") |>
   cols_align("right", columns = c(Placebo_n, Active_n, Total_n)) |>
   tab_spanner(label = "Treatment Arm",
@@ -316,8 +324,8 @@ specify `col_header = c("A", "B", ...)` explicitly, gt's
 `cols_label()` is ignored for that table:
 
 ```{r}
-g <- gt(head(mtcars, 1)[, "mpg", drop = FALSE]) |>
-  cols_label(mpg = "MPG")
+g <- gt(data.frame(age = "54.2 (11.3)")) |>
+  cols_label(age = "Age (years), mean (SD)")
 tbl <- as_rtftable(g, read_meta = TRUE, col_header = "Override")
 tbl$col_header[[1L]]
 ```

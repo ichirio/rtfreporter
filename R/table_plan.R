@@ -267,7 +267,7 @@
   empty = list(defaults = function(m) c(
                  if (!isTRUE(m$.no_text)) list(text = "No subjects met the criteria."),
                  list(when = "auto", position = "last", .no_text = FALSE)),
-               order = c("text", "when", "position", "footnote", ".no_text")),
+               order = c("text", "when", "position", "footnote", "border_top", "align", ".no_text")),
   sort  = list(defaults = function(m) list(.keep = TRUE),
                order = c("sort", "sort_stat", ".keep")),
   # `.keep` is plan_paginate_group()'s; plan_row_group() shares the kind
@@ -1231,7 +1231,7 @@ print.table_plan <- function(x, ...) {
 #' * `plan_paginate_group(col, keep, heading, heading_at)`: a page per value. Goes to [as_rtftables()]: `split = "by_value"`, `group_col`; `keep = FALSE` adds it to `drop_cols`; `heading` names each page from a template (`{value}`, `{n}`), the name `rtf_tables(auto_section = TRUE)` prints; `heading_at` says where it prints (`"section"`, `"title"`, `"none"`): the default of `rtf_tables(auto_section = , auto_title = )`.
 #' * `plan_row_group(mode, collapse, group_col)`: groups down the body. Goes to [as_rtftables()]: `group_by`, `collapse_repeats`, `group_col` (a finished table).
 #' * `plan_hide(...)`: columns not printed. Goes to [as_rtftables()]: `drop_cols`.
-#' * `plan_empty(text, when, position, footnote)`: a table of no events: one row saying so (`"No subjects met the criteria."`), and a footnote, only when the table has no row or its overall row is 0.
+#' * `plan_empty(text, when, position, footnote, border_top, align)`: a table of no events: one row saying so (`"No subjects met the criteria."`), and a footnote, only when the table has no row or its overall row is 0.
 #' * `plan_blanks(where, first, last, counted)`: blank rows. Goes to [as_rtftables()]: `blank_rows`, `blank_row_first`, `blank_row_end`, `count_blank_rows`; a listing's `where = "records"` / `"none"` is [listing_spec()]'s `blank_row = TRUE` / `FALSE`.
 #' * `plan_paginate_rows(max_rows, split, break_before, min_group_rows, cont_label, page_by, heading, heading_at, na_label)`: the row budget, inside the BY pages. Goes to [as_rtftables()]: `max_rows`, `split`, `split_rows`, `min_group_rows`, `cont_label`, `page_by`; `heading` and `heading_at` name each BY page, and say where the name prints, as `plan_paginate_group()`'s do; `na_label` is the text a blank BY value prints as.
 #' * `plan_paginate_cols(at, cut_by, every, keep, col_header, fit, allow_span_break, order)`: column blocks. Goes to [paginate_cols()], whose arguments have the same names.
@@ -3223,12 +3223,35 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #'     \item{`"no_rows"`}{no body row, after [plan_filter()].}
 #'     \item{`"overall_zero"`}{its overall row (`normalize_ard(overall = )`)
 #'       is 0 in every column.}
+#'     \item{`"all_zero"`}{no body row, or every count is 0 in every
+#'       column: the `n` of the categorical rows and the `N` of the
+#'       continuous ones (a summary table, which has no overall row).  A
+#'       table with no such count is not empty.  Not part of `"auto"`.}
+#'     \item{`TRUE` or `FALSE`}{the caller's own judgment, made from
+#'       what the table does not show (such as the number of subjects with
+#'       a record, which the caller keeps out of the table): `TRUE` the
+#'       table or listing is empty, whatever its rows; `FALSE` it is never
+#'       empty, even with no body row (no sentence, no footnote).  One
+#'       value; `NA` or several stop.}
 #'   }
 #' @param position Where the row goes: `"last"` (after the rows: the
 #'   overall row's 0 stays), `"first"` or `"replace"` (the row alone).
+#'   A sentence that stands alone (`"replace"`, or no other row: a listing
+#'   of no record) is the table with no column header: a rule under the
+#'   titles and the sentence, one cell across the table's columns, so every
+#'   empty table looks the same; titles, footnotes, page header and footer
+#'   stay.  Beside other rows it is in the label column, under the header.
 #'   Left out (`NULL`): `"last"`, or what an earlier `plan_empty()` said.
 #' @param footnote A line added to the table's footnotes when it is empty,
 #'   after any [plan_footnotes()]; `NULL` (default) none.
+#' @param border_top A rule on top of the sentence's row, on an empty table
+#'   only (a table that is not empty is unchanged).  Left out (`NULL`): a rule when the sentence stands alone
+#'   (`position = "replace"`, or no other row: a listing of no record), or
+#'   what an earlier `plan_empty()` said; `TRUE` always; `FALSE` never.
+#' @param align The sentence's alignment in its one cell across the table
+#'   when it stands alone: `"left"`, `"center"` or `"right"`.  Left out
+#'   (`NULL`): `"center"`, or what an earlier `plan_empty()` said.  Beside
+#'   other rows the sentence is in the label column, aligned as it is.
 #'
 #' @return The plan, with one more layer.
 #' @family plan verbs
@@ -3264,11 +3287,22 @@ plan_sort <- function(.plan, ..., stat = NULL, keep = NULL) {
 #' pages[[1]]
 #' @export
 plan_empty <- function(.plan, text = "No subjects met the criteria.",
-                       when = NULL, position = NULL, footnote = NULL) {
+                       when = NULL, position = NULL, footnote = NULL,
+                       border_top = NULL, align = NULL) {
   # left out, each is an earlier call's value or its default, applied
   # where the layers are resolved (.plan_resolve()).  `text` keeps its
   # default in the signature, because NULL there means "no row".
-  if (!is.null(when)) when <- match.arg(when, c("auto", "no_rows", "overall_zero"))
+  # (TRUE or FALSE: the caller has judged, from what the table does not
+  # show -- a count of the records -- whether the table is empty)
+  if (is.logical(when)) {
+    if (length(when) != 1L || is.na(when)) {
+      .ard_stop(paste0("plan_empty(when = ) is \"auto\", \"no_rows\", \"overall_zero\", ",
+                       "\"all_zero\", or one TRUE or FALSE (the caller's judgment), not NA ",
+                       "or several values."))
+    }
+  } else if (!is.null(when)) {
+    when <- match.arg(when, c("auto", "no_rows", "overall_zero", "all_zero"))
+  }
   if (!is.null(position)) position <- match.arg(position, c("last", "first", "replace"))
   given <- !missing(text)
   if (!is.null(text) && (!is.character(text) || length(text) != 1L || is.na(text))) {
@@ -3277,8 +3311,18 @@ plan_empty <- function(.plan, text = "No subjects met the criteria.",
   if (!is.null(footnote) && (!is.character(footnote) || !length(footnote))) {
     .ard_stop("plan_empty(footnote = ) is the footnote's text, or NULL.")
   }
+  if (!is.null(border_top) && (!is.logical(border_top) || length(border_top) != 1L ||
+                               is.na(border_top))) {
+    .ard_stop("plan_empty(border_top = ) is TRUE, FALSE, or NULL for when the sentence stands alone.")
+  }
+  if (!is.null(align)) {
+    if (!is.character(align) || length(align) != 1L || !align %in% c("left", "center", "right")) {
+      .ard_stop("plan_empty(align = ) is \"left\", \"center\" or \"right\", or NULL (centred).")
+    }
+  }
   .plan_layer(.plan, "empty", list(text = if (given) text, when = when,
                                    position = position, footnote = footnote,
+                                   border_top = border_top, align = align,
                                    .no_text = if (given) is.null(text)))
 }
 
@@ -4807,8 +4851,12 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   # no row but the overall row (plan_filter() keeps it)
   ov_labels <- unique(as.character(data$.label[is_ov]))
   none <- !any(!as.character(tbl[[lcol]]) %in% ov_labels)
-  empty <- switch(e$when %||% "auto", no_rows = none, overall_zero = zero, none || zero)
+  empty <- if (is.logical(e$when)) e$when else
+    switch(e$when %||% "auto", no_rows = none, overall_zero = zero,
+           all_zero = none || .plan_all_zero(data), none || zero)
   plan$cache$empty <- isTRUE(empty)
+  # the sentence alone: plan_empty(border_top = NULL)'s rule
+  plan$cache$empty_alone <- identical(e$position, "replace") || !nrow(tbl)
   if (!isTRUE(empty) || isTRUE(e$.no_text) || is.null(e$text)) return(tbl)
   row <- as.data.frame(lapply(tbl, function(v) {
     if (is.character(v)) "" else v[NA_integer_]
@@ -4822,12 +4870,110 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
          rbind(tbl, row))
 }
 
+# plan_empty(when = "all_zero"): every count of the long frame is 0 -- the
+# `n` of a categorical row, the `N` of a continuous one (without `.kind`,
+# every `n`), in every column.  A frame with no count is not empty.
+.plan_all_zero <- function(data) {
+  sn <- as.character(data$stat_name)
+  cnt <- if (".kind" %in% names(data)) {
+    k <- as.character(data$.kind)
+    (k %in% "categorical" & sn %in% "n") | (k %in% "continuous" & sn %in% "N")
+  } else sn %in% "n"
+  any(cnt) && all(suppressWarnings(as.numeric(unlist(data$stat[cnt]))) %in% 0)
+}
+
+# plan_empty() on the pages of an empty table: the sentence's row (each
+# page's row holding the text).  Standing alone (position "replace", or no
+# other row) it is one cell to the table's right edge (span_row, as a stub
+# label row), so a narrow label column does not wrap it; beside other rows
+# it stays in the label column.  border_top: a rule on top of it -- on a
+# page's first row the first_row zone's top, which a leading blank row
+# takes (it then meets the header's rule, or stands under the titles); on
+# another row its own cells' top (style_body()), or, spanned, the span's
+# (span_border).  NULL: the rule when it stands alone.  The header's rules
+# and the other zones stay.
+.plan_empty_rule <- function(plan, out) {
+  if (!isTRUE(plan$cache$empty)) return(out)
+  e <- .plan_resolve(plan, "empty")
+  if (!length(e) || isTRUE(e$.no_text) || is.null(e$text)) return(out)
+  alone <- isTRUE(plan$cache$empty_alone)
+  bt <- isTRUE(e$border_top %||% alone)
+  one <- function(pg) {
+    frames <- .style_body_frames(pg)
+    d <- do.call(rbind, lapply(frames, function(f) {
+      f <- as.data.frame(f, stringsAsFactors = FALSE)
+      names(f) <- seq_along(f)
+      f
+    }))
+    if (is.null(d) || !nrow(d)) return(pg)
+    hit <- which(Reduce(`|`, lapply(d, function(v) as.character(v) %in% e$text)))
+    if (!length(hit)) return(pg)
+    r <- hit[1L]
+    if (alone) {
+      cs <- pg$cell_styles %||% vector("list", nrow(d))
+      cs[[r]] <- c(cs[[r]] %||% list(), list(span_row = TRUE))
+      # (SR1276) its one cell centred across the table by default
+      cs[[r]]$align <- e$align %||% "center"
+      # below another row (a label or page_by row): the rule the span draws
+      if (bt && r > 1L) cs[[r]]$span_border <- rtf_border(top = TRUE)
+      pg$cell_styles <- cs
+      if (r > 1L) return(pg)
+    } else if (r > 1L) {
+      if (bt) pg <- style_body(pg, rows = r, border = rtf_border(top = TRUE))
+      return(pg)
+    }
+    if (bt) {
+      line <- rtf_border(top = TRUE)$top
+      tb <- pg$border
+      if (!inherits(tb, "rtf_table_border")) tb <- .rtf_table_border()
+      tb$first_row <- .merge_rtf_border(tb$first_row, rtf_border(top = line))
+      tb$frame$top <- tb$first_row$top
+      pg$border <- tb
+    }
+    pg
+  }
+  if (inherits(out, "rtftable")) return(one(out))
+  if (!is.list(out)) return(out)
+  for (i in seq_along(out)) {
+    if (inherits(out[[i]], "rtftable")) out[[i]] <- one(out[[i]])
+  }
+  out
+}
+
+# The sentence alone (SR1267, SR1269): no column header on the pages that
+# hold it -- a rule under the titles and the sentence, the same in every
+# report.  Run once the header is set (plan_col_header() and the rest).
+.plan_empty_no_header <- function(plan, out) {
+  if (!isTRUE(plan$cache$empty) || !isTRUE(plan$cache$empty_alone)) return(out)
+  e <- .plan_resolve(plan, "empty")
+  if (!length(e) || isTRUE(e$.no_text) || is.null(e$text)) return(out)
+  one <- function(pg) {
+    has <- any(vapply(.style_body_frames(pg), function(f) {
+      any(vapply(f, function(v) any(as.character(v) %in% e$text), NA))
+    }, NA))
+    if (!has) return(pg)
+    pg$col_header <- list()
+    if (!is.null(pg$col_header_list)) {
+      pg$col_header_list <- lapply(pg$col_header_list, function(h) list())
+    }
+    pg
+  }
+  if (inherits(out, "rtftable")) return(one(out))
+  if (!is.list(out)) return(out)
+  for (i in seq_along(out)) {
+    if (inherits(out[[i]], "rtftable")) out[[i]] <- one(out[[i]])
+  }
+  out
+}
+
 # plan_empty() on a listing: a listing with no record (and `when` not
 # "overall_zero", which is an ARD's) gets its sentence as one row, in its
 # first column; the other cells blank.  Remembered for the footnote.
 .plan_empty_listing <- function(plan, d, e) {
-  empty <- nrow(d) == 0L && !identical(e$when, "overall_zero")
+  empty <- if (is.logical(e$when)) e$when else
+    nrow(d) == 0L && !identical(e$when, "overall_zero")
   plan$cache$empty <- isTRUE(empty)
+  plan$cache$empty_alone <- TRUE
   if (!empty || isTRUE(e$.no_text) || is.null(e$text)) return(d)
   row <- as.data.frame(lapply(d, function(v) {
     if (is.character(v)) "" else v[NA_integer_]
@@ -6805,6 +6951,11 @@ plan_n_candidates <- function(.plan) {
   if (length(lst)) {
     cols <- lst$cols; lst$cols <- NULL
     lst <- lst[!vapply(lst, is.null, logical(1L))]
+    # a listing of no record, the sentence alone: not wrapped at a column's
+    # width (one cell across the table, FR-PL1009)
+    if (isTRUE(plan$cache$empty) && isTRUE(plan$cache$empty_alone)) {
+      cols <- lapply(cols, function(cl) { cl$width <- NULL; cl })
+    }
     # plan_blanks(where = "records") is a listing's record separator, and
     # where = "none" takes it away (the multiline type ends each record
     # with one)
@@ -6873,6 +7024,8 @@ plan_n_candidates <- function(.plan) {
   # a border plan_cell_style(where = / a formula) put on a page's last row
   # gives way to the table's border_last_row, as border_group does
   if (!is.null(rtf$cell_styles)) out <- .plan_last_row_wins(out)
+  # plan_empty(): the sentence's row -- one cell when alone, border_top
+  out <- .plan_empty_rule(plan, out)
 
   # the `columns` sheet names the columns, so it is applied to the pages,
   # where the names are the ones printed (a folded stub, a hidden carrier)
@@ -7004,6 +7157,7 @@ plan_n_candidates <- function(.plan) {
   # and where it prints (plan_paginate_group(heading_at = )): rtf_tables()
   # reads it off the pages
   out <- .plan_heading_at(plan, out)
+  out <- .plan_empty_no_header(plan, out)
 
   # the names plan_cell_style() / plan_style(widths = ) / plan_col_header() use:
   # read off the finished page rather than predicted
