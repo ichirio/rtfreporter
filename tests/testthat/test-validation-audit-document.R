@@ -138,7 +138,8 @@
 #   a column header takes set_col_header() values           | FR-DC284    | FT-DC203
 #   the file name completed to the one on disk              | FR-DC279    | FT-DC183
 #   page tokens                                             | FR-DC285    | FT-DC133
-#   (code) no file / file_path malformed is an error        | FR-DC272/273| FT-DC264, FT-DC265
+#   (code) file_path malformed is an error                  | FR-DC273    | FT-DC265
+#   no file anywhere: the RTF text is returned (#1174)      | FR-DC392    | FT-DC6808
 #   overwrite is logical: anything else an error (fixed)    | FR-DC346    | FT-DC280
 #   @return file_path, invisibly                            | FR-DC268    | FT-DC160
 
@@ -260,7 +261,7 @@ test_that("FT-DC263 [FR-DC117 FR-DC118 FR-DC119 FR-DC120]: a token's name and va
                "`tokens`: `STUDY` is one value (a string or a number).", fixed = TRUE)
 })
 
-test_that("FT-DC264 [FR-DC123 FR-DC271 FR-IX302 FR-DC272 FR-DC275]: the document's file, the file_path that wins, and overwrite = FALSE", {
+test_that("FT-DC264 [FR-DC123 FR-DC271 FR-IX302 FR-DC275]: the document's file, the file_path that wins, and overwrite = FALSE", {
   skip_on_cran()
   f <- tempfile(fileext = ".rtf")
   g <- tempfile(fileext = ".rtf")
@@ -280,10 +281,32 @@ test_that("FT-DC264 [FR-DC123 FR-DC271 FR-IX302 FR-DC272 FR-DC275]: the document
   generate_rtfreport(doc)
   expect_error(generate_rtfreport(doc, overwrite = FALSE),
                "`file_path` already exists and `overwrite = FALSE`.", fixed = TRUE)
-  # no file anywhere
-  expect_error(generate_rtfreport(.au_one()),
-               "generate_rtfreport(): no file to write -- give `file_path`, or the document's with `rtf_document(file = )`.",
-               fixed = TRUE)
+})
+
+test_that("FT-DC6808 [FR-DC392]: with no file anywhere, generate_rtfreport() returns the RTF text, visibly, the bytes a file would hold", {
+  skip_on_cran()
+  doc <- .au_one()
+  v <- withVisible(generate_rtfreport(doc))
+  expect_true(v$visible)
+  expect_true(is.character(v$value) && length(v$value) == 1L)
+  expect_true(startsWith(v$value, "{\\rtf1"))
+  expect_true(endsWith(v$value, "}\n"))
+  # the same bytes as the file (line ends aside), run tokens resolved alike
+  f <- tempfile(fileext = ".rtf")
+  on.exit(unlink(f), add = TRUE)
+  old <- options(rtfreporter.render_time = as.POSIXct("2026-01-01 09:30", tz = "UTC"),
+                 rtfreporter.datetime_format = "%Y-%m-%d %H:%M")
+  on.exit(options(old), add = TRUE)
+  ft <- rtf_footer(list(c(l = "{PROGRAM} {DATETIME}")))
+  d2 <- rtf_section(doc, page = 1, secinfo = list(footer = ft))
+  txt <- generate_rtfreport(d2, program = "t_x.R")
+  generate_rtfreport(d2, f, program = "t_x.R")
+  bytes <- readChar(f, file.size(f), useBytes = TRUE)
+  expect_identical(txt, gsub("\r\n", "\n", bytes))
+  expect_match(txt, "t_x.R 2026-01-01 09:30", fixed = TRUE)
+  # overwrite is still checked
+  expect_error(generate_rtfreport(doc, overwrite = NA),
+               "`overwrite` must be TRUE or FALSE.", fixed = TRUE)
 })
 
 test_that("FT-DC265 [FR-DC124 FR-DC273]: a file that is not one string is refused", {
