@@ -89,6 +89,7 @@ home:
           - plan_total(over = ) totals several column keys at once (a shift table's each arm's Total and the arms' Total group), and row_label labels the Total row ([#1172](https://github.com/ichirio/rtfreporter/issues/1172)).
           - gt input with two stub columns: footnote marks show on the stub and body cells, and summary_rows() / grand_summary_rows() rows print in the body ([#1160](https://github.com/ichirio/rtfreporter/issues/1160)).
           - plan_empty(when = "all_zero"): an empty-table sentence when every count is 0, for summary tables, which have no overall row ([#1206](https://github.com/ichirio/rtfreporter/issues/1206)).
+          - plan_empty(border_top = ): a rule above the empty-table sentence, by default when it stands alone ([#1208](https://github.com/ichirio/rtfreporter/issues/1208)).
 
           **Later**:
 
