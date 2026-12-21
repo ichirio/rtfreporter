@@ -4769,12 +4769,17 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   lv <- s_args$levels[ck]
   lv <- lv[!vapply(lv, is.null, NA)]
   if (!length(lv)) {
-    tbl <- data.frame(label = character(), stringsAsFactors = FALSE)
+    # the row keys, as the table with records has them (a page key that
+    # plan_paginate_group() reads), then the label
+    ids <- .plan_row_key_names(s_args$rows)
+    tbl <- as.data.frame(stats::setNames(rep(list(character()), length(ids) + 1L),
+                                         c(ids, "label")),
+                         stringsAsFactors = FALSE, check.names = FALSE)
     if (is.null(s_args$compare)) return(tbl)
     spec <- .ard_compare_spec(s_args$compare)
     return(.ard_compare_bind(tbl, .ard_compare_empty(
       spec, s_args$levels, s_args$sep %||% "____", NA_character_, 0L, names(tbl)),
-      spec, 1L))
+      spec, ncol(tbl)))
   }
   # every combination of the keys' levels (the keys may have a different
   # number each: a Total is one more level of one key)
@@ -4796,6 +4801,15 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
   a <- s_args
   a$filter <- NULL
   do.call(widen_ard, c(list(x = d), a))[0L, , drop = FALSE]
+}
+
+# The columns `rows` makes, as widen_ard() names them: a row key without a
+# name is the column it reads.
+.plan_row_key_names <- function(rows) {
+  if (is.null(rows)) return(character(0))
+  v <- as.character(unlist(rows, use.names = FALSE))
+  nm <- names(rows)
+  if (is.null(nm)) v else ifelse(nzchar(nm), nm, v)
 }
 
 # The values of the `by` column of plan_compare(), from plan_levels() when the
@@ -6630,6 +6644,12 @@ plan_header_tokens <- function(.plan) {
   verb <- if (by_rows) "plan_paginate_rows(heading = )"
           else "plan_paginate_group(heading = )"
   if (inherits(out, "rtftable") || is.null(names(out))) return(out)
+  # the sentence alone (plan_empty()): no page value to name, so no heading
+  if (isTRUE(plan$cache$empty) && isTRUE(plan$cache$empty_alone) &&
+      (!is.null(h) || !is.null(pb[[".heading"]]))) {
+    names(out) <- rep("", length(out))
+    return(out)
+  }
   nm <- names(out)
   base <- .page_name_base(nm)
   tail <- substring(nm, nchar(base) + 1L)
