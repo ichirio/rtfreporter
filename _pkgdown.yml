@@ -492,6 +492,7 @@ reference:
       - fmt_count_pct
       - fmt_count_paren
       - fmt_value_paren
+      - fmt_parts
       - fmt_right_align
 
   - title: Numeric display formatters & rounding

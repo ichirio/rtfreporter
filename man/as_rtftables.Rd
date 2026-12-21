@@ -411,7 +411,7 @@ skipped).}
 vector) and returning a character vector of the same length, or the
 \strong{name} of a built-in as a string -- \code{"right_align"},
 \code{"count_paren"}, \code{"count_paren_bare"}, \code{"value_paren"},
-\code{"count_pct"}, with the \code{fmt_} prefix optional, so
+\code{"count_pct"}, \code{"parts"}, with the \code{fmt_} prefix optional, so
 \code{"fmt_count_paren"} works too.}
 \item{Precedence}{When supplied it takes precedence over
 \code{align_count_pct}.}
@@ -421,7 +421,8 @@ vector) and returning a character vector of the same length, or the
 as_rtftables(x, cell_format = list(NULL, "right_align", my_fmt))
 }\if{html}{\out{</div>}}
 
-See \code{\link[=fmt_count_paren]{fmt_count_paren()}} / \code{\link[=fmt_value_paren]{fmt_value_paren()}} / \code{\link[=fmt_right_align]{fmt_right_align()}} for
+See \code{\link[=fmt_count_paren]{fmt_count_paren()}} / \code{\link[=fmt_value_paren]{fmt_value_paren()}} / \code{\link[=fmt_parts]{fmt_parts()}} /
+\code{\link[=fmt_right_align]{fmt_right_align()}} for
 what each one does, and the contract in \code{?fmt_right_align} for writing
 your own.}
 

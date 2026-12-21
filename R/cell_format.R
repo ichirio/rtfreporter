@@ -418,7 +418,8 @@ fmt_value_paren <- function(x, nbsp = "\u00a0", na = "", rounding = NULL) {
   count_paren       = "fmt_count_paren",
   count_paren_bare  = ".fmt_count_paren_bare",
   value_paren       = "fmt_value_paren",
-  count_pct         = ".realign_count_pct"
+  count_pct         = ".realign_count_pct",
+  parts             = "fmt_parts"
 )
 
 .fmt_count_paren_bare <- function(x, nbsp = "\u00a0", na = "") {

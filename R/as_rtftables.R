@@ -602,7 +602,7 @@
 #'       vector) and returning a character vector of the same length, or the
 #'       **name** of a built-in as a string -- `"right_align"`,
 #'       `"count_paren"`, `"count_paren_bare"`, `"value_paren"`,
-#'       `"count_pct"`, with the `fmt_` prefix optional, so
+#'       `"count_pct"`, `"parts"`, with the `fmt_` prefix optional, so
 #'       `"fmt_count_paren"` works too.}
 #'     \item{Precedence}{When supplied it takes precedence over
 #'       `align_count_pct`.}
@@ -611,7 +611,8 @@
 #'   as_rtftables(x, cell_format = "value_paren")
 #'   as_rtftables(x, cell_format = list(NULL, "right_align", my_fmt))
 #'   ```
-#'   See [fmt_count_paren()] / [fmt_value_paren()] / [fmt_right_align()] for
+#'   See [fmt_count_paren()] / [fmt_value_paren()] / [fmt_parts()] /
+#'   [fmt_right_align()] for
 #'   what each one does, and the contract in `?fmt_right_align` for writing
 #'   your own.
 #' @param na Text to print for a **missing value** (default `""`, an empty
