@@ -190,3 +190,44 @@ test_that("plan_paginate_group(keep = FALSE) survives a later call that leaves i
   # plan_row_group() alone shares the kind and has no keep
   expect_null(.plan_resolve(table_plan(d) |> plan_row_group(mode = "indent"), "group")$.keep)
 })
+
+test_that("a 0-row ARD is a table of its headers and the empty text, not an error", {
+  ard <- data.frame(group1 = "ARM", group1_level = I(list("Placebo")),
+                    variable = "AEDECOD", variable_level = I(list("Headache")),
+                    context = "hierarchical", stat_name = "n", stat_label = "n",
+                    stat = I(list(1)), stringsAsFactors = FALSE)
+  long <- normalize_ard(ard[0, ], keys = "ARM")
+  expect_identical(nrow(long), 0L)
+  expect_identical(names(long), names(normalize_ard(ard, keys = "ARM")))
+  p <- table_plan(long, cols = "ARM") |>
+    plan_cells(categorical = "{n}") |>
+    plan_levels(ARM = c("Placebo", "Active")) |>
+    plan_empty("None.")
+  tbl <- plan_apply(p, "table")
+  expect_identical(names(tbl), c("label", "Placebo", "Active"))
+  expect_identical(tbl$label, "None.")
+  expect_true(plan_is_empty(p))
+})
+
+test_that("a 0-row ARD with plan_empty() keeps the Total and the compare columns (#1179)", {
+  ard <- data.frame(group1 = "ARM", group1_level = I(list("Placebo")),
+                    variable = "AEDECOD", variable_level = I(list("Headache")),
+                    context = "hierarchical", stat_name = "n", stat_label = "n",
+                    stat = I(list(1)), stringsAsFactors = FALSE)
+  long <- normalize_ard(ard[0, ], keys = "ARM")
+  p <- table_plan(long, cols = "ARM") |>
+    plan_cells(categorical = "{n}") |>
+    plan_levels(ARM = c("Placebo", "Active")) |>
+    plan_empty("None.")
+  tbl <- plan_apply(p |> plan_total(), "table")
+  expect_identical(names(tbl), c("label", "Placebo", "Active", "Total"))
+  expect_identical(tbl$label, "None.")
+  pc <- p |> plan_total() |> plan_compare(risk_diff = "{estimate}")
+  expect_identical(names(plan_apply(pc, "table")),
+                   c("label", "Placebo", "Active", "Total", "risk_diff"))
+  pg <- plan_apply(pc |> plan_col_header(header = rtf_col_header(
+    list(col_cell(c(2L, 4L), "Arm"), col_cell(5L, "Diff")))))
+  expect_identical(names(pg[[1L]]$data),
+                   c("label", "Placebo", "Active", "Total", "risk_diff"))
+  expect_identical(pg[[1L]]$data$label, "None.")
+})

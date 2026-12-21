@@ -654,12 +654,35 @@
   list(cond = NULL, env = NULL, tpl = as.character(x))
 }
 
+# What a chain is, said when one of its elements is not (#1129).
+.ard_chain_hint <- paste0(
+  "A cell template is one text or a guard, not a list inside the chain. ",
+  "A chain of them is one list or c(): c(n == 0 ~ \"0\", \"{n} ({p:.1f%})\").")
+
 # A chain is whatever c() or list() produced: strings, guards, or both.
 .ard_chain <- function(x, one_sided = FALSE) {
   # one guard written bare (`n > 0 ~ "tpl"`, not inside c()) is a chain of
   # one: as.list() would split the formula into its parts (#549)
   if (inherits(x, "formula")) x <- list(x)
-  lapply(as.list(x), .ard_chain_el, one_sided = one_sided)
+  x <- as.list(x)
+  # The type rule of a cell chain (#1129): each element is one text or one
+  # guard.  A list, or a value whose length is not 1, would otherwise reach
+  # the cell through as.character() -- "list(...)" printed in the RTF.  Only
+  # the type and the length are looked at.  A label chain (one-sided) keeps
+  # its plain strings as column names and is not checked here.
+  if (!one_sided) {
+    for (i in seq_along(x)) {
+      e <- x[[i]]
+      if (inherits(e, "formula")) next
+      if (is.list(e) || length(e) != 1L) {
+        what <- if (is.list(e)) "a list"
+                else sprintf("a value of length %d", length(e))
+        .ard_stop(sprintf("Element %d of a cell template chain is %s.\n  %s",
+                          i, what, .ard_chain_hint))
+      }
+    }
+  }
+  lapply(x, .ard_chain_el, one_sided = one_sided)
 }
 
 # What a guard sees: every statistic of the record by name, plus the record's
@@ -1706,6 +1729,24 @@ normalize_ard <- function(x, keys = NULL, hierarchy = character(),
   if (!"context" %in% names(d) || !"stat_name" %in% names(d)) {
     .ard_stop("`x` does not look like a cards ARD (no `context`/`stat_name` columns).")
   }
+  # An ARD of no row (a hierarchical table with no record): the columns a
+  # normalized one has, no row.  Normalized from one placeholder row, so the
+  # shape is never written twice.
+  if (!nrow(d)) {
+    one <- d[NA_integer_, , drop = FALSE]
+    rownames(one) <- NULL
+    one$context <- "categorical"
+    one$stat_name <- "n"
+    if ("variable" %in% names(one)) one$variable <- "x"
+    if ("stat" %in% names(one)) one$stat <- if (is.list(d$stat)) list(0) else 0
+    if ("stat_label" %in% names(one)) one$stat_label <- "n"
+    got <- normalize_ard(one, keys = keys, hierarchy = hierarchy, overall = overall,
+                         drop_contexts = drop_contexts,
+                         drop_key_variables = drop_key_variables, stack = stack,
+                         stack_sep = stack_sep, stack_nest = stack_nest,
+                         combine = combine)
+    return(got[0L, , drop = FALSE])
+  }
   ignored <- NULL
   total_n <- NULL
   if (length(drop_contexts)) {
@@ -1724,6 +1765,27 @@ normalize_ard <- function(x, keys = NULL, hierarchy = character(),
     # and dropping it is no reason to lose it.
     total_n <- .ard_total_n_value(gone)
     d <- d[!d$context %in% drop_contexts | by_group, , drop = FALSE]
+    # Nothing left once the dropped contexts are gone (#1092): an ARD of
+    # cards::ard_total_n() alone, say.  There is no table to normalize, and
+    # without this the frame of no rows fails later in base R
+    # ("replacement has 1 row, data has 0").
+    if (!nrow(d) && nrow(gone)) {
+      if (any(.ard_unlist_col(gone[["variable"]]) %in% "..ard_total_n..")) {
+        .ard_stop(paste0(
+          "The ARD has only the total (`..ard_total_n..`, from ",
+          "cards::ard_total_n()) and no statistics of a table.\n",
+          "  Bind it with the table's statistics: ",
+          "cards::bind_ard(cards::ard_summary(adsl, variables = AGE), ",
+          "cards::ard_total_n(adsl))."))
+      }
+      .ard_stop(sprintf(paste0(
+        "The ARD has only rows of the contexts `drop_contexts` drops (%s) ",
+        "and no statistics of a table.\n",
+        "  Bind it with the table's statistics, or keep a context with ",
+        "`drop_contexts = `."),
+        paste(unique(as.character(.ard_unlist_col(gone[["context"]]))),
+              collapse = ", ")))
+    }
   }
 
   # cards' own formatter, when available and not already applied
@@ -3090,7 +3152,15 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
       ignored, .ard_tally(d[!keep, , drop = FALSE], "no template named it"))
   }
 
-  if (!length(pieces)) .ard_stop(.ard_no_cell_message(d, cells, stats))
+  if (!length(pieces)) {
+    # An ARD with no context left had every row filtered out; .plan_widen()
+    # catches that case by its class, not by the text of the message.  It
+    # stays a simpleError, as the plain stop() before it was.
+    cls <- if (!length(.ard_first_seen(d$context))) "rtfreporter_all_rows_filtered"
+    stop(structure(class = c(cls, "simpleError", "error", "condition"),
+                   list(message = .ard_no_cell_message(d, cells, stats),
+                        call = NULL)))
+  }
   long <- do.call(rbind, pieces)
 
   # ---- explode the stashed key values into columns ------------------------

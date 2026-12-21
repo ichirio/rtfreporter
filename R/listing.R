@@ -254,7 +254,7 @@ listing_split_after <- function(text, sep) {
   if (!length(chunks)) chunks <- ""
   if (is.null(width) || is.na(width)) {
     # No width, no layout: with nothing to lay the column out against, both
-    # `layout`s return the text as it stands.  (ydisctools' rule breaks at
+    # `layout`s return the text as it stands.  (some tools break at
     # every separator here even with no width; that would silently make every
     # existing width-less multi-variable column taller, and nothing asks for
     # it -- `width` is what says how the column is laid out.)

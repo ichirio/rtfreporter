@@ -1048,7 +1048,8 @@ test_that("FT-PL6802 [FR-PL991 FR-PL992]: plan_empty() on a listing of no record
   none <- data.frame(USUBJID = character(), AETERM = character())
   txt <- vc_listing_rtf(none, function(p) plan_empty(p, "No records were reported."))
   expect_true(grepl("No records were reported.", txt, fixed = TRUE))
-  expect_true(grepl("AETERM", txt, fixed = TRUE))
+  # (the sentence alone: no column header, FR-PL1010)
+  expect_false(grepl("AETERM", txt, fixed = TRUE))
   # the default sentence, as on a table
   expect_true(grepl("No subjects met the criteria.", vc_listing_rtf(none, plan_empty), fixed = TRUE))
   # the sentence is one row, in the first listing column

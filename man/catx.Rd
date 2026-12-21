@@ -34,8 +34,8 @@ Leading and trailing blanks are \strong{stripped from each value} before it is
 joined -- again as SAS \code{CATX} does.  Source data read from a SAS-shaped
 export is routinely padded, and padding that survived into a joined cell
 would push the text over the column width for no visible reason.  (This is
-the one place the function differs from \code{ydisctools::catx()}, which keeps
-the padding.)
+the one place the function differs from some other \code{catx()}
+implementations, which keep the padding.)
 }
 \examples{
 catx("/", "COMPLETED", "UPPER", "HYPERGLYCAEMIA")

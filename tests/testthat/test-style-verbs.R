@@ -289,6 +289,17 @@ test_that("add_header_row() keeps the column names when the table has no header 
   expect_identical(lengths(regmatches(rtf, gregexpr("Item", rtf, fixed = TRUE))), 2L)
 })
 
+test_that("style_header() styles the header a table of several data frames was built with (#1195)", {
+  d1 <- data.frame(Item = "Age", A = "1", B = "3")
+  d2 <- data.frame(Item = "Sex", A = "2", B = "4")
+  m <- style_header(rtftable(list(d1, d2), col_header = c("Item", "Placebo", "Drug")),
+                    cols = 2L, underline = TRUE)
+  for (h in m$col_header_list) expect_true(isTRUE(h[[1L]][[2L]]$underline))
+  # no header given: each data frame's column names are styled
+  n <- style_header(rtftable(list(d1, d2)), cols = 2L, underline = TRUE)
+  for (h in n$col_header_list) expect_identical(h[[1L]][[2L]]$label, "A")
+})
+
 test_that("set_col_header() on several data frames sets every one's header", {
   d1 <- data.frame(Item = "Age", A = "1", B = "3")
   m <- set_col_header(rtftable(list(d1, d1)), c("Item", "Placebo", "Drug"))

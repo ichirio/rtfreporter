@@ -51,7 +51,7 @@ library(rtfreporter)
 
 | 引数 | 関数 | 働き |
 |---|---|---|
-| `page_break` | `rtf_tables()`, `rtf_figures()` | `TRUE`（既定）: コンテンツは新しいページから始まる。`FALSE`: 前のコンテンツの下に続く。 |
+| `page_break` | `rtf_tables()`, `rtf_figures()` | `TRUE`（デフォルト）: コンテンツは新しいページから始まる。`FALSE`: 前のコンテンツの下に続く。 |
 | `space_before` | 両方 | `page_break = FALSE` の時、2 つの間の空行の数。 |
 | `titles`, `footnotes` | 両方 | そのコンテンツのタイトル（上）と脚注（下）。 |
 | `first_rows` | `rtf_tables()` | `page_break = FALSE` の時、共有するページに載せる表の行数。残りは表のページ分け（plan の `plan_paginate_rows()`）のとおりに分かれ、各ページにタイトル・列見出し・脚注が付く。 |
@@ -69,7 +69,7 @@ library(rtfreporter)
 
 ## (a) 表の下に表
 
-有害事象の概要と、その下に同じ集団の人口統計学的特性を置きます。ARD も plan も 2 つずつですが、
+有害事象の概要と、その下に同じ解析対象集団の人口統計学的特性を置きます。ARD も plan も 2 つずつですが、
 列見出し（投与群とその N）は 1 回書いて両方で使います。
 
 ```{r a-data, fold = "closed"}
@@ -141,7 +141,7 @@ generate_rtfreport(doc_a, "a_table_table.rtf", overwrite = TRUE)
 
 ![1 ページに有害事象の概要の表と、その下に人口統計学的特性の表](img/several-contents/a_table_table.png)
 
-どちらの表も自分のタイトルと脚注を持ちます。出力全体のタイトル（表番号、表題、集団）は
+どちらの表も自分のタイトルと脚注を持ちます。出力全体のタイトル（表番号、表題、解析対象集団）は
 1 つ目のコンテンツのタイトルに書きます。出力全体の脚注は最後のコンテンツの脚注に書きます。
 どのページにも出したい時は、ページのフッターに書きます。
 

@@ -197,9 +197,17 @@ test_that("every idiom the manual teaches runs", {
     `Drug A` = c("3 (5.0%)", "1 (1.7%)", "8 (13.3%)", "4 (6.7%)", "2 (3.3%)"),
     `Drug B` = c("2 (3.4%)", "0", "6 (10.3%)", "3 (5.2%)", "5 (8.6%)"),
     check.names = FALSE, stringsAsFactors = FALSE)
-  expect_no_error(as_rtftables(ae, stub = c("SOC", "PT"),
-                               group_by = "indent", blank_rows = "between_groups",
-                               split = "group_safe", max_rows = 20, border = "tfl"))
+  ae_hdr <- c(`Drug A` = "Drug A\nN=60\nn (%)", `Drug B` = "Drug B\nN=58\nn (%)")
+  ae_pages <- as_rtftables(ae, stub = c("SOC", "PT"),
+                           group_by = "indent", blank_rows = "between_groups",
+                           split = "group_safe", max_rows = 20,
+                           cell_format = "count_paren_bare", border = "tfl") |>
+    set_col_header(ae_hdr)
+  ## a bare "0" is padded to the width of "n (xx.x%)", its digit on the count's
+  expect_identical(ae_pages[[1]]$data[["Drug B"]][2:3],
+                   c("2\u00a0(\u00a03.4%)", paste0("0", strrep("\u00a0", 8L))))
+  expect_no_error(rtf_document() |> rtf_tables(ae_pages) |>
+                    rtf_footnotes("Note.", border = rtf_border(top = TRUE)))
   expect_no_error(as_rtftables(ae, stub = stub_spec(c("SOC", "PT"),
                                                     label = "SOC / Preferred Term"),
                                group_by = "indent", blank_rows = "between_groups",
@@ -222,15 +230,21 @@ test_that("every idiom the manual teaches runs", {
     paginate_cols(at = 4L, keep = 1L)
   expect_gt(length(pk_pages), 1L)
 
-  ## S5d -- LB: a grouping column that is never printed
-  lb <- data.frame(PARAMCD = c(rep("ALT", 3), rep("AST", 3)),
-                   Baseline = rep(c("Normal", "Grade 1", "Grade 2"), 2),
-                   Normal = c("40", "5", "1", "38", "6", "2"),
-                   `Grade 1` = c("8", "12", "3", "9", "11", "4"),
-                   check.names = FALSE, stringsAsFactors = FALSE)
-  lb_pages <- as_rtftables(lb, group_col = "PARAMCD", drop_cols = "PARAMCD",
-                           blank_rows = "between_groups", border = "tfl")
-  expect_false("PARAMCD" %in% rtf_columns(lb_pages))
+  ## S5d -- LB: a page per parameter, the parameter never printed
+  lb <- data.frame(PARAM = rep(c("ALT", "AST"), each = 3),
+                   Baseline = rep(c("Low", "Normal", "High"), 2),
+                   A_Low = c("3", "1", "0", "2", "0", "0"),
+                   A_High = c("0", "3", "4", "0", "2", "5"),
+                   stringsAsFactors = FALSE)
+  lb_pages <- as_rtftables(lb, page_by = "PARAM", drop_cols = "PARAM",
+                           border = "tfl") |>
+    set_col_header(list(col_cell(c("A_Low", "A_High"), "Drug A\nN=60")),
+                   c("Baseline", "Low", "High"))
+  expect_length(lb_pages, 2L)
+  expect_false("PARAM" %in% rtf_columns(lb_pages))
+  expect_no_error(rtf_document() |>
+    rtf_section(header = rtf_header(rows = list(c(l = "Parameter: {PARAM}")))) |>
+    rtf_tables(lb_pages))
 
   ## S7 -- spanning header, then editing a finished header
   df_shift <- data.frame(Baseline = c("Low", "Normal", "High"),

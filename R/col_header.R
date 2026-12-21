@@ -289,7 +289,7 @@ print.rtf_col_header <- function(x, ...) {
 #' @seealso [col_cell()], [rtf_col_header()], [paginate_cols()]
 #'
 #' @examples
-#' # Data columns: Placebo____Day 1, Placebo____Day 7, TAK-003____Day 1, ...
+#' # Data columns: Placebo____Day 1, Placebo____Day 7, Drug X____Day 1, ...
 #' col_cell(col_key("Placebo"), "Placebo\n(N=60)")
 #'
 #' # Every "Day 1" column, whichever arm it belongs to:
@@ -618,7 +618,7 @@ col_key <- function(key, sep = NULL, part = 1L) {
 
 # Default separators understood when reconstructing a spanning column header
 # from a plain data.frame's column names (see `.split_names_to_col_header()`):
-#   "____"              -- ydisctools::pivot_stats_wider()
+#   "____"              -- used by some table tools
 #   "___tlang_delim___" -- tfrmt's column delimiter
 .default_header_seps <- function() c("____", "___tlang_delim___")
 

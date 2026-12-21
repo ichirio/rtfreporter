@@ -502,7 +502,7 @@ column, leaving blanks and non-numbers as they are:
 ```{r cellfmt-custom}
 # Right-align a numeric column and append a unit (e.g. "mg"), padding on the
 # left with non-breaking spaces so the values line up in a monospaced font.
-fmt_with_unit <- function(x, unit = "mg", nbsp = " ") {
+fmt_with_unit <- function(x, unit = "mg", nbsp = "\u00a0") {
   x <- as.character(x)
   is_num <- grepl("^[0-9]+(\\.[0-9]+)?$", trimws(x))   # which cells to touch
   labelled <- x
@@ -593,7 +593,7 @@ For a plain data.frame (no metadata), set them on `rtf_tables()` with `titles =`
 gt, gtsummary, rtables/tern, flextable and huxtable all carry real spanning
 (multi-row) header metadata, which `as_rtftables()` reads directly. A **plain
 data.frame** has none: the only place the nesting can live is the column *names*.
-A common producer is `ydisctools::pivot_stats_wider()`, which spreads grouping
+Some table tools spread grouping
 columns into headers joined by `____`:
 
 ```
@@ -608,12 +608,12 @@ leaf columns, and the id columns (`group1`, `group2`, `label`) keep their name o
 the leaf row:
 
 ```{r header-sep, eval = FALSE}
-# `df` produced by ydisctools::pivot_stats_wider(); names use the "____" sep.
+# `df` with delimited column names; names use the "____" sep.
 as_rtftables(df)            # 2-row header reconstructed by default
 ```
 
 `header_sep` controls the delimiter(s). Its default recognizes **both**
-`"____"` (ydisctools) and `"___tlang_delim___"` (the delimiter tfrmt puts in its
+`"____"` (used by some table tools) and `"___tlang_delim___"` (the delimiter tfrmt puts in its
 flattened column names), so a data.frame from either tool just works. Pass your
 own separator(s) to override, or `NULL` to keep the plain one-row header:
 
@@ -710,8 +710,9 @@ pages <- as_rtftables(tbl, split = "group_force", max_rows = 20,
 ```
 
 With more than two `vars` each level indents one step further; a run of the
-same parent value gets one label row, so **sort the input first** (or use
-`sort_by`) if the hierarchy is scattered.
+same parent value gets one label row, so **sort the input first** if the
+hierarchy is scattered (`as_rtftables(sort_by = )` sorts after the stub is
+built, so it cannot regroup it).
 
 ### Column `label` attributes as header labels
 

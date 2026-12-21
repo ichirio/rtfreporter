@@ -325,10 +325,13 @@ Their arguments barely overlap — choose by the shape of the table, not by habi
 | Setting | DM | AE | PK | LB shift |
 |---|---|---|---|---|
 | `stub` (hierarchy) | – | yes | yes | – |
-| `group_col` / `group_by` | yes | yes | yes | yes |
-| `blank_rows` | – | yes | yes | yes |
+| `group_col` / `group_by` | yes | yes | yes | – |
+| `blank_rows` | – | yes | yes | – |
 | `split` / `max_rows` | yes | yes | yes | – |
+| `page_by` (a page per value) | – | – | – | yes |
 | `drop_cols` (hidden carrier) | – | – | – | yes |
+| `cell_format` (n, % aligned) | – | yes | – | yes |
+| `set_col_header()` (N=xx) | – | yes | – | yes |
 | `set_decimal_split()` | – | – | yes | – |
 | `paginate_cols()` (too wide) | – | – | yes | – |
 
@@ -352,22 +355,29 @@ generate_rtfreport(dm_doc, "dm.rtf", overwrite = TRUE)
 ### 5b. AE — SOC / PT hierarchy folded into one stub column
 
 ```r
+big_n <- c(`Drug A` = 60L, `Drug B` = 58L)     # treated subjects per arm
+ae_hdr <- sprintf("%s\nN=%d\nn (%%)", names(big_n), big_n)
+names(ae_hdr) <- names(big_n)                  # a named patch: these columns
+
+ae_pages <- as_rtftables(ae,
+  stub        = c("SOC", "PT"),   # the hierarchy DM does not have
+  # equivalently, and with more settings available:
+  #   stub = stub_spec(c("SOC", "PT"), label = "SOC / Preferred Term")
+  group_by    = "indent",         # groups are found by indentation
+  blank_rows  = "between_groups",
+  split       = "group_safe",
+  max_rows    = 20,
+  cell_format = "count_paren_bare",  # n and (%) in columns, a bare "0" too
+  border      = "tfl") |>
+  set_col_header(ae_hdr)          # "Drug A" / "N=60" / "n (%)"
+
 ae_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>
-  rtf_tables(
-    as_rtftables(ae,
-      stub       = c("SOC", "PT"),   # the hierarchy DM does not have
-      # equivalently, and with more settings available:
-      #   stub = stub_spec(c("SOC", "PT"), label = "SOC / Preferred Term")
-      group_by   = "indent",         # groups are found by indentation
-      blank_rows = "between_groups",
-      split      = "group_safe",
-      max_rows   = 20,
-      border     = "tfl"),
-    titles    = list(c("Table 14.3.1",
-                       "Adverse Events by System Organ Class and Preferred Term",
-                       "<Safety Analysis Set>")),
-    footnotes = list("Percentages use the number of treated subjects.")
-  )
+  rtf_tables(ae_pages,
+    titles = list(c("Table 14.3.1",
+                    "Adverse Events by System Organ Class and Preferred Term",
+                    "<Safety Analysis Set>"))) |>
+  rtf_footnotes("Percentages use the number of treated subjects (N).",
+                border = rtf_border(top = TRUE))   # the rule under the table
 ```
 
 ### 5c. PK — decimal alignment, and a table wider than the page
@@ -390,14 +400,67 @@ pk_doc <- rtf_document(page = rtf_page(orientation = "landscape"))
 for (p in pk_pages) pk_doc <- rtf_tables(pk_doc, p)
 ```
 
-### 5d. LB shift — grouped by a column that is never printed
+### 5d. LB shift — n (%), one parameter per page, named at its top
+
+`lb` is built from the counts: a `PARAM` column, `Baseline` (Low / Normal /
+High / Total, down) and one n (%) column per arm and worst post-baseline
+category plus a Total (`A_Low`, `A_Normal`, `A_High`, `A_Total`, `B_Low`, ...).
+The denominator is the subjects with a baseline and at least one
+post-baseline value, which can be fewer than N.
 
 ```r
-as_rtftables(lb,
-  group_col  = "PARAMCD",   # group by it ...
-  drop_cols  = "PARAMCD",   # ... but never print it
-  blank_rows = "between_groups",
-  border     = "tfl")
+# Counts: baseline Low / Normal / High down, worst post-baseline Low / Normal
+# / High across, for the subjects with a baseline and at least one
+# post-baseline value of the parameter (fewer than N where some lack one).
+lb_counts <- list(
+  "Alanine Aminotransferase (U/L)" = list(
+    A = c(3, 2, 0,   1, 43, 3,   0, 2, 4),     # 58 of N=60
+    B = c(2, 1, 0,   2, 42, 2,   0, 3, 4)),    # 56 of N=58
+  "Aspartate Aminotransferase (U/L)" = list(
+    A = c(2, 3, 0,   0, 47, 2,   0, 1, 5),     # 60 of N=60
+    B = c(4, 0, 0,   1, 42, 3,   0, 2, 5)))    # 57 of N=58
+big_n <- c(A = 60L, B = 58L)
+
+# n (%) with a Total row and column; the denominator is the table's total
+shift_cells <- function(x) {
+  m <- matrix(x, 3, byrow = TRUE)
+  m <- cbind(m, rowSums(m))
+  m <- rbind(m, colSums(m))
+  ifelse(m == 0, "0", sprintf("%d (%.1f%%)", m, 100 * m / m[4, 4]))
+}
+cats <- c("Low", "Normal", "High", "Total")
+lb <- do.call(rbind, lapply(names(lb_counts), function(p) {
+  cells <- cbind(shift_cells(lb_counts[[p]]$A), shift_cells(lb_counts[[p]]$B))
+  colnames(cells) <- paste0(rep(c("A_", "B_"), each = 4), cats)
+  data.frame(PARAM = p, Baseline = cats, cells, stringsAsFactors = FALSE)
+}))
+
+lb_pages <- as_rtftables(lb,
+                         page_by     = "PARAM",   # a page per parameter ...
+                         drop_cols   = "PARAM",   # ... but never print it
+                         # PARAM and Baseline as they are; n (%) in columns
+                         cell_format = c(list(NULL, NULL),
+                                         rep(list("count_paren_bare"), 8)),
+                         border      = "tfl") |>
+  set_col_header(                               # rows top first
+    list(col_cell(c("A_Low", "A_Total"), sprintf("Drug A\nN=%d", big_n[["A"]])),
+         col_cell(c("B_Low", "B_Total"), sprintf("Drug B\nN=%d", big_n[["B"]]))),
+    list(col_cell(c("A_Low", "A_High"), "Worst Post-baseline"),
+         col_cell(c("B_Low", "B_High"), "Worst Post-baseline")),
+    c("Baseline", cats, cats))
+
+lb_doc <- rtf_document(page = rtf_page(orientation = "landscape")) |>
+  rtf_section(header = rtf_header(rows = list(
+    c(l = "Parameter: {PARAM}")))) |>          # the page's PARAM value
+  rtf_tables(lb_pages,
+    titles = list(c("Table 14.3.4.1",
+                    "Shift from Baseline to Worst Post-baseline Category",
+                    "<Safety Analysis Set>"))) |>
+  rtf_footnotes(c(
+    "Low / Normal / High: the site's reference range categories.",
+    paste("Percentages use the subjects in the arm with a baseline and at",
+          "least one post-baseline value (the Total row's Total).")),
+    border = rtf_border(top = TRUE))
 ```
 
 ---
@@ -889,7 +952,7 @@ p_ae <- ard_ae |>
 | A shift table's Total row and corner | `plan_total(label = "Total", direction = "both")`: with the cells `ard_tabulate(x, variables = worst_gr, by = c(PARAM, base_gr))`, the column key tabulated by the row keys (`variables = base_gr, by = PARAM`) is each column's Total row and a row key's own (`variables = PARAM`) the corner. `direction = "rows"`: the Total row alone; `"cols"` (the default): the Total column alone |
 | A lab shift table by direction (ADaM's Low / High grades as one dimension) | Per direction filter the records and add only a direction column (`lo$tox_dir <- "Low"`), keep ADaM's names, four `ard_tabulate()` per direction (cells `variables = ATOXGRL, by = c(PARAM, tox_dir, BTOXGRL)`; Total column `variables = ATOXGRL, by = c(PARAM, tox_dir)`; Total row `variables = BTOXGRL, by = c(PARAM, tox_dir)`; corner `variables = tox_dir, by = PARAM`; the same with ATOXGRH / BTOXGRH); then `normalize_ard(combine = list(worst_gr = c("ATOXGRL", "ATOXGRH"), base_gr = c("BTOXGRL", "BTOXGRH")))` (renames only; the new names, lower case, are the user's) + `table_plan(cols = "base_gr", rows = c(PARAM = "PARAM", tox_dir = "tox_dir"), label = c(is.na(.label) ~ "Total", ~ "{.label}"))` + `plan_levels(tox_dir = c("Low", "High"))` + `plan_total(label = "Total", direction = "both")`. Never paste PARAM and the direction into one key; never `tox_dir` a factor in the ARD |
 | Row order | `plan_sort(..., stat, keep)`: keys like `".overall"`, `".depth"`, a column, a statistic; `-name` = descending. Keep a hierarchy nested: `plan_sort(".overall", "SOC", ".depth", "-n", "PT")`, never `-n` alone. SOCs by their own count: `plan_sort(".overall", "-n@SOC", "SOC", ".depth", "-n", "PT")`; one column's count: `"-n[Total]"`, `"-n@SOC[Total]"`; one arm's: `"-n[Drug X]"`; the largest in any arm: `"-max(n)"` (smallest `"min(n)"`; with `@SOC`, `[col]` too); a rate: `"-p[Total]"`; no minus = ascending; SOCs by count, PTs by name: `".overall", "-n@SOC", "SOC", ".depth", "PT"`. A code list's order, visits in AVISITN order, an order of your own: nothing here -- a factor made when the ARD is made, or `plan_levels()`. The arms' difference: `cards::diff_ard_hierarchical()` (cards >= 0.9.0) bound to the counts, `plan_compare(diff = "{estimate:.3f}")`, `plan_sort("SOC", ".depth", "-estimate")` (a comparison's statistic is read on the row it lands on; `[<comparison>]` with `plan_compare(by = )`) |
-| A table of no events | `plan_empty(text = "No subjects met the criteria.", when, position, footnote)`: one row saying so when the table has no row but its overall row, or its overall row is 0 (`position = "last"` keeps the overall row's 0, `"replace"` shows the sentence alone); `footnote =` a line only then. Put it in the study's defaults: it acts only on an empty table |
+| A table of no events | `plan_empty(text = "No subjects met the criteria.", when, position, footnote, border_top, align)`: one row saying so when the table has no row but its overall row, or its overall row is 0 (`when = "all_zero"`: no row, or every count 0, for a summary table with no overall row; `when = TRUE` or `FALSE`: the caller's own judgment, e.g. from a count kept out of the table -- `FALSE` is never empty, even with no row; `position = "last"` keeps the overall row's 0, `"replace"` shows the sentence alone: no column header, a rule and the sentence across the table, as for a listing of no record); `footnote =` a line only then; `border_top =` a rule above the sentence (left out: when it stands alone); `align =` the sentence alone's alignment (left out: centred). Put it in the study's defaults: it acts only on an empty table |
 | Stub (indented row headings) | `plan_stub(vars, name, indent, group_summary, before)` |
 | Groups down the body | `plan_row_group(mode = "value"/"indent"/"filled"/"auto", collapse, group_col)`: `collapse = c("grp1", "grp2")`; `group_col` only on a finished table (an ARD plan's is its outermost row key) |
 | Blank rows | `plan_blanks(where, first, last, counted)`: `where = "between_groups"`; listings `"records"` |

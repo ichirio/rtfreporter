@@ -1470,3 +1470,4 @@
 "test-border-plan-blocks.R","no border given: the same RTF as before","FT-PL2055","FR-PL985 FR-PL986"
 "test-border-plan-blocks.R","in the text format a plan's border warns once and draws nothing","FT-PL2056","FR-PL989"
 "test-border-plan-blocks.R","plan_titles(border = ) / plan_footnotes(border = ) are checked","FT-PL2057","FR-PL988 FR-PL987"
+"test-table-plan.R","an inner key's span is one cell per value under each outer one (a Total-like column its own)","FT-PL2058","FR-PL1005"

@@ -95,7 +95,7 @@ doc <- rtf_document() |>
   rtf_section(page = 1,
     header = rtf_header(rows = list(
       c(l = "Protocol: RTF-101",         r = "ACME Pharma"),
-      c(l = "Table 14.1.1 Demographics", r = "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}")
+      c(l = "Listing 16.2.4.1 Demographic Data", r = "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}")
     )),
     footer = rtf_footer(rows = list(
       c(l = "Source: DM domain.", r = "CONFIDENTIAL")
@@ -122,19 +122,30 @@ Each analyte occupies its own RTF section so the analyte name appears in the
 section header, changing from page to page.
 
 ```{r shift-table}
+# One arm's cells: n (%) with a Total row and column.  The denominator is the
+# table's total -- the subjects with a baseline and at least one
+# post-baseline value -- and fmt_count_paren() lines n and (%) up.
+shift_cells <- function(low, norm, high) {   # worst post-baseline columns
+  m <- cbind(low, norm, high)                # baseline Low / Normal / High down
+  m <- cbind(m, rowSums(m))
+  m <- rbind(m, colSums(m))
+  x <- ifelse(m == 0, "0", sprintf("%d (%.1f%%)", m, 100 * m / m[4, 4]))
+  apply(x, 2, fmt_count_paren, bare = TRUE)
+}
+cats <- c("Low", "Normal", "High", "Total")
+
 make_shift_df <- function(a_low, a_norm, a_high, b_low, b_norm, b_high) {
-  data.frame(
-    Baseline = c("Low", "Normal", "High"),
-    A_Low    = a_low,  A_Normal = a_norm,  A_High = a_high,
-    B_Low    = b_low,  B_Normal = b_norm,  B_High = b_high,
-    stringsAsFactors = FALSE, check.names = FALSE
-  )
+  cells <- cbind(shift_cells(a_low, a_norm, a_high),
+                 shift_cells(b_low, b_norm, b_high))
+  colnames(cells) <- paste0(rep(c("A_", "B_"), each = 4), cats)
+  data.frame(Baseline = cats, cells,
+             stringsAsFactors = FALSE, check.names = FALSE)
 }
 
 lab_data <- list(
   list(label = "ALT (Alanine Aminotransferase)",
        df    = make_shift_df(c(4,0,0), c(1,13,1), c(0,2,3),
-                             c(3,0,0), c(1,14,0), c(0,1,4))),
+                             c(3,0,0), c(1,14,0), c(0,1,4))),   # B: 23 of 24
   list(label = "AST (Aspartate Aminotransferase)",
        df    = make_shift_df(c(5,0,0), c(0,11,2), c(0,1,5),
                              c(4,0,0), c(1,12,1), c(0,2,4))),
@@ -144,19 +155,25 @@ lab_data <- list(
 )
 
 spanning_hdr <- list(
-  list(from = 2L, to = 4L, label = "Treatment A  (N=24)", underline = TRUE),
-  list(from = 5L, to = 7L, label = "Treatment B  (N=24)", underline = TRUE)
+  list(from = 2L, to = 5L, label = "Treatment A  (N=24)", underline = TRUE),
+  list(from = 6L, to = 9L, label = "Treatment B  (N=24)", underline = TRUE)
 )
-col_hdr    <- c("Baseline", "Low", "Normal", "High", "Low", "Normal", "High")
-col_widths <- c(2160L, 900L, 900L, 900L, 900L, 900L, 900L)
+worst_hdr <- list(
+  list(from = 2L, to = 4L, label = "Worst Post-baseline", underline = TRUE),
+  list(from = 6L, to = 8L, label = "Worst Post-baseline", underline = TRUE)
+)
+col_hdr    <- c("Baseline", cats, cats)
+col_widths <- c(2160L, rep(1300L, 8L))
 
-col_spec_shift <- lapply(seq_len(7L), function(j)
+col_spec_shift <- lapply(seq_len(9L), function(j)
   list(col = j, align = if (j == 1L) "left" else "center"))
 
 common_footer <- rtf_footer(
   rows = list(
     c(l = "ALT=Alanine Aminotransferase; AST=Aspartate Aminotransferase; HGB=Hemoglobin"),
-    c(l = "Low/Normal/High: site reference range categories.", r = "CONFIDENTIAL")
+    c(l = "Low/Normal/High: site reference range categories."),
+    c(l = paste("Percentages use the subjects with a baseline and at least one",
+                "post-baseline value (the Total row's Total)."), r = "CONFIDENTIAL")
   )
 )
 
@@ -168,7 +185,7 @@ for (i in seq_along(lab_data)) {
 
   tbl <- rtftable(
     data                = item$df,
-    col_header          = list(spanning_hdr, col_hdr),   # rows top first
+    col_header          = list(spanning_hdr, worst_hdr, col_hdr),   # rows top first
     col_spec            = col_spec_shift,
     column_widths_twips = col_widths,
     border              = "tfl",
@@ -178,7 +195,7 @@ for (i in seq_along(lab_data)) {
   sec_header <- rtf_header(rows = list(
     c(l = "Protocol: LAB-001",                             r = "ACME Pharma"),
     c(l = "Study Title: Phase III Safety Lab Assessment",   r = "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"),
-    c(c = "Table 14.3.1  Laboratory Shift Table (Safety Population)"),
+    c(c = "Table 14.3.1  Shift from Baseline to Worst Post-baseline Category (Safety Population)"),
     c(l = item$label)
   ))
 
@@ -494,8 +511,21 @@ make_rtf <- function(df, hdr_text, path) {
   generate_rtfreport(doc, path, overwrite = TRUE)
 }
 
-f1 <- tempfile(fileext = ".rtf"); make_rtf(mtcars[1:3, ], "Table 14.1 DM", f1)
-f2 <- tempfile(fileext = ".rtf"); make_rtf(mtcars[4:6, ], "Table 14.2 AE", f2)
+dm <- data.frame(
+  Characteristic   = c("Age (years), mean (SD)", "Female, n (%)"),
+  `Placebo (N=30)` = c("54.2 (11.3)", "14 (46.7%)"),
+  `Drug (N=30)`    = c("56.8 (10.1)", "17 (56.7%)"),
+  check.names = FALSE)
+ae <- data.frame(
+  `Preferred Term` = c("Any TEAE", "Headache", "Nausea"),
+  `Placebo (N=30)` = c("12 (40.0%)", "5 (16.7%)", "3 (10.0%)"),
+  `Drug (N=30)`    = c("18 (60.0%)", "7 (23.3%)", "6 (20.0%)"),
+  check.names = FALSE)
+
+f1 <- tempfile(fileext = ".rtf")
+make_rtf(dm, "Table 14.1.1 Demographic Characteristics", f1)
+f2 <- tempfile(fileext = ".rtf")
+make_rtf(ae, "Table 14.3.1.1 Treatment-Emergent Adverse Events by Preferred Term", f2)
 
 assembled <- tempfile(fileext = ".rtf")
 assemble_rtf(c(f1, f2), assembled, overwrite = TRUE)
@@ -618,8 +648,9 @@ doc <- rtf_document() |>
 ```
 
 Titles render as centred bold paragraphs; footnotes render as a
-left-aligned single-column table the width of the content, with a rule above
-its first row. Both use the document font size (9 pt by default).
+left-aligned single-column table the width of the content, with no rule
+(`rtf_footnotes(border = )` puts one on the first row). Both use the document
+font size (9 pt by default).
 
 ---
 
@@ -664,7 +695,7 @@ How the S3 objects fit together: [Internal class design](https://ichirio.github.
 | `col_rel_width` | numeric vector | Proportional column widths |
 | `column_widths_twips` | integer vector | Absolute column widths |
 | `table_width_twips` | integer | Table total width (twips) |
-| `table_width_pct` | numeric 0-100 | Table width as % of page |
+| `table_width_pct` | numeric 0-100 | Table width as % of the writable page width |
 | `table_align` | `"left"` / `"center"` / `"right"` | Table position on page |
 | `row_height_twips` | integer / NULL | Data row height; NULL = font-aware default |
 
@@ -673,7 +704,7 @@ How the S3 objects fit together: [Internal class design](https://ichirio.github.
 | Parameter | Type | Purpose |
 |---|---|---|
 | `titles` | list of chr | One entry per page; each char vector = one paragraph per line (`""` = blank) |
-| `footnotes` | list of chr | Same shape as `titles`; first line carries the top divider |
+| `footnotes` | list of chr | Same shape as `titles`; no rule by default (`rtf_footnotes(border = )` adds one) |
 
 
 ### rtfplot parameters
