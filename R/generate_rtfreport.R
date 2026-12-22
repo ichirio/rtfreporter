@@ -2019,8 +2019,10 @@
     out_rows <- c(out_rows, row)
     rh_row <- as.integer(row_rh %||% rh_full)
     one <- function(n) .row_twips(rh_row, n, hf_metrics$fs, pad_t + pad_b, hf[["font"]])
+    bd <- .row_borders_twips(row)
     band_rows[[row_idx]] <- c(wrapped = one(row_lines), plain = one(1L),
-                              lines = row_lines)
+                              lines = row_lines, top = bd[["top"]],
+                              bottom = bd[["bottom"]])
   }
 
   if (band) {
@@ -3033,8 +3035,8 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
       # what the bands take of the page, for the message on a band line that
       # wraps (.band_wrap_message()): only when one of them may
       .run_ctx$band_geom <- list(
-        header = .band_height(attr(header_rtf, "band_rows")),
-        footer = .band_height(attr(footer_rtf, "band_rows")),
+        header = .band_height(attr(header_rtf, "band_rows"), font_half_points),
+        footer = .band_height(attr(footer_rtf, "band_rows"), font_half_points),
         wraps = .run_ctx$band_wraps[seq_len(length(.run_ctx$band_wraps) - n_wraps) + n_wraps])
 
       # The watermark shape lives in the header group so it repeats on every
@@ -3179,6 +3181,17 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   if (is.na(rh) || rh == 0L) text else if (rh < 0L) abs(rh) else max(rh, text)
 }
 
+# The widest top and bottom border a row draws (\clbrdrt / \clbrdrb with its
+# \brdrw, twips), 0 for none.
+.row_borders_twips <- function(row) {
+  w <- function(side) {
+    m <- regmatches(row, gregexpr(paste0("\\\\", side, "\\\\brdr[a-z]+\\\\brdrw[0-9]+"),
+                                  row, perl = TRUE))[[1L]]
+    if (length(m)) max(as.numeric(sub("^.*brdrw", "", m))) else 0
+  }
+  c(top = w("clbrdrt"), bottom = w("clbrdrb"))
+}
+
 # What a page's RTF takes of the page's height, from the rows and paragraphs it
 # says (\trrh, the font size, \sb / \sa, \line), and the height of its commonest
 # row.  NULL when the page holds a picture (nothing is measured there).
@@ -3197,6 +3210,7 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   chunks <- strsplit(paste0(txt, "\n"), "\\row", fixed = TRUE)[[1L]]
   total <- 0
   rows <- numeric(0)
+  prev_b <- NA_real_  # the bottom border of the row above, in the same table
   for (ch in chunks) {
     at <- gregexpr("\\trowd", ch, fixed = TRUE)[[1L]]
     pre <- if (at[1L] > 0L) substr(ch, 1L, at[length(at)] - 1L) else ch
@@ -3208,7 +3222,17 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
       total <- total + (1 + n_of("\\\\line(?![a-z])", pc)) * lh +
         last_int("\\\\sb\\d+", pc, 0) + last_int("\\\\sa\\d+", pc, 0)
     }
+    # a paragraph between two rows ends the table: its last border is drawn
+    if (npar > 0L && !is.na(prev_b)) {
+      total <- total + prev_b
+      prev_b <- NA_real_
+    }
     if (!is.null(row)) {
+      # the lines a table draws: a border between two rows once (the wider),
+      # the first row's top and the last row's bottom
+      bd <- .row_borders_twips(row)
+      total <- total + if (is.na(prev_b)) bd[["top"]] else max(prev_b, bd[["top"]])
+      prev_b <- bd[["bottom"]]
       rh <- last_int("\\\\trrh-?\\d+", sub("^[^\\\\]*", "", row), NA)
       rh <- if (grepl("\\trrh-", row, fixed = TRUE)) -abs(rh) else rh
       n <- 1L + n_of("\\\\line(?![a-z])", row) + n_of("\\\\par(?![a-z])", row)
@@ -3218,6 +3242,7 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
       rows <- c(rows, h)
     }
   }
+  if (!is.na(prev_b)) total <- total + prev_b
   row_h <- if (length(rows)) as.numeric(names(which.max(table(rows)))) else NA_real_
   list(height = total, row = row_h)
 }
@@ -3248,11 +3273,18 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
 }
 
 # A band's height as it wraps and as one line a row, from what
-# .render_header_footer() noted of its rows.
-.band_height <- function(band_rows) {
+# .render_header_footer() noted of its rows: the rows (at least their \trrh),
+# the lines their borders draw, and the empty paragraph that has to follow the
+# band's table (the band group ends with the table), one line of the band
+# group's font size.
+.band_height <- function(band_rows, fs) {
   if (!length(band_rows)) return(c(wrapped = 0, plain = 0))
-  c(wrapped = sum(vapply(band_rows, `[[`, 0, "wrapped")),
-    plain = sum(vapply(band_rows, `[[`, 0, "plain")))
+  top <- vapply(band_rows, `[[`, 0, "top")
+  bot <- vapply(band_rows, `[[`, 0, "bottom")
+  lines <- top[1L] + bot[length(bot)] + sum(pmax(bot[-length(bot)], top[-1L]))
+  tail_par <- .line_twips(fs)
+  c(wrapped = sum(vapply(band_rows, `[[`, 0, "wrapped")) + lines + tail_par,
+    plain = sum(vapply(band_rows, `[[`, 0, "plain")) + lines + tail_par)
 }
 
 # After the render: one message for the pages that the band lines that wrap

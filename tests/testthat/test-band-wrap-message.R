@@ -57,27 +57,33 @@
 }
 
 test_that("FT-DC6807 [FR-DC391]: a band line that wraps is said when it makes a page too tall; the figure is the least that silences it; a page that fits, or is too tall without the wrap, says nothing", {
-  # Portrait Letter, 9 pt Courier New: the body is 15840 - 1080 - (1080 + the
-  # footer's height) twips.  A row is 230, the title line 204 (9 pt, 1.133),
-  # so M rows and the header row need 204 + 230 (M + 1).  A footer of 6 lines
-  # is 6 * 204 = 1224: the room is 12456, which M = 52 fits (12394) and
-  # M = 53 does not (12624).  With a one-line footer the room is 13450: M = 56
-  # fits, M = 57 does not.  Heights are rounded so that a doubtful page gets
-  # the message: one too many does less harm than one too few.
+  # Portrait Letter, 9 pt Courier New.  Measured in LibreOffice (the PM, 12-22):
+  # a row is 230 twips, a footer line 204, and a page holds 53 rows with a
+  # 3-line footer and 51 with a 6-line one.  The model: the body's room is
+  # 15840 - 1080 - (1080 + the footer group), the footer group being its lines,
+  # the 15 of its top rule and an empty paragraph after its table (204); the
+  # page needs the title line (204), the header row's two rules (15 + 15) and
+  # 230 (M + 1).  3 lines: room 12849, M = 53 needs 12654 and M = 54 12884.
+  # 6 lines: room 12237, M = 51 needs 12194 and M = 52 12424.  With a one-line
+  # footer the room is 13231: M = 55 fits, M = 56 does not.  Heights are
+  # rounded so that a doubtful page gets the message: one too many does less
+  # harm than one too few.
   six <- .bw_path(39L)
   rows <- 44:62
   by <- .bw_scan(rows, six)
   expect_match(.bw_render(six, 130L, 54L), "footer's line 1 may take 6 lines", fixed = TRUE)
-  expect_identical(rows[!is.na(by)], 53:56)
+  expect_identical(rows[!is.na(by)], 52:55)
   expect_identical(by[!is.na(by)], 1:4)
   .bw_expect_exact(rows, by, "portrait, 6-line footer")
-  # a footer of 3 lines (612 twips, room 13068): M = 54 fits (13084 - 230),
-  # M = 55 is 16 twips too tall, 56 more, and 57 is too tall without the wrap
+  # the PM's counts in LibreOffice: 51 rows fit and 52 spill (6 lines)
+  expect_identical(.bw_render(six, 130L, 51L), "")
+  expect_identical(.bw_by(.bw_render(six, 130L, 52L)), 1L)
+  # a footer of 3 lines: 53 fit, 54 spill
   three <- .bw_path(12L)
-  expect_identical(.bw_render(three, 130L, 54L), "")
-  expect_identical(.bw_by(.bw_render(three, 130L, 55L)), 1L)
-  expect_identical(.bw_by(.bw_render(three, 130L, 56L)), 2L)
-  expect_identical(.bw_render(three, 130L, 57L), "")
+  expect_identical(.bw_render(three, 130L, 53L), "")
+  expect_identical(.bw_by(.bw_render(three, 130L, 54L)), 1L)
+  expect_identical(.bw_by(.bw_render(three, 130L, 55L)), 2L)
+  expect_identical(.bw_render(three, 130L, 56L), "")
   # a footer that fits says nothing, whatever the rows
   expect_no_message(.bw_render("Program: L-16-2-7.R", 130L, 56L))
   # a table with no full page says nothing
@@ -102,17 +108,18 @@ test_that("FT-DC6807 [FR-DC391]: the same holds on other pages, fonts and sizes,
     by <- do.call(.bw_scan, args[c("rows", setdiff(names(args), "rows"))])
     .bw_expect_exact(cs$rows, by, cs$info)
   }
-  # a header line that wraps is named as the header's: 5 lines, so the room is
-  # 15840 - (1080 + 5 * 204) - 1310 = 12430, and 54 rows need 12624
-  expect_match(.bw_render("x", 130L, 54L, header = rtf_header(list(c(l = .bw_path(30L))))),
+  # a header line that wraps is named as the header's: 5 lines, so the body
+  # starts at 1080 + 5 * 204 + 204 = 2304 and the room is 15840 - 2304 - 1529
+  # = 12007, and 52 rows need 12424 (with a one-line header the room is 12797)
+  expect_match(.bw_render("x", 130L, 52L, header = rtf_header(list(c(l = .bw_path(30L))))),
                "the page header's line 1 may take", fixed = TRUE)
 })
 
 test_that("FT-DC6807 [FR-DC391]: landscape 9 pt with a footer of two lines says nothing at the usual max_rows (#1207)", {
-  # 12240 - 1080 - (1080 + 408) = 9672 twips of room: 40 rows and the header need 9634
+  # 12240 - 1080 - (1080 + 408 + 15 + 204) = 9453 twips of room: 39 rows, the
+  # title and the header row need 9434, 40 rows 9664
   two <- .bw_path(8L)
-  expect_match(.bw_render(two, 130L, 40L, orientation = "landscape"), "", fixed = TRUE)
-  for (r in c(25L, 30L, 36L, 40L)) {
+  for (r in c(25L, 30L, 36L, 39L)) {
     expect_identical(.bw_render(two, 130L, r, orientation = "landscape"), "", info = r)
   }
 })
