@@ -166,8 +166,8 @@ test_that("FT-TB6601 [FR-TB115]: a row-split gt_group member gives its own rows"
   generate_rtfreport(rtf_tables(rtf_document(), pages), f, overwrite = TRUE)
   txt <- paste(readLines(f, warn = FALSE), collapse = "\n")
   lapply(strsplit(txt, "\\page", fixed = TRUE)[[1L]], function(p) {
-    m <- regmatches(p, gregexpr("\\\\ql\\\\li0\\\\ri0 [^\n]*?\\\\cell", p))[[1L]]
-    m <- sub("^\\\\ql\\\\li0\\\\ri0 ", "", sub("\\\\cell$", "", m))
+    m <- regmatches(p, gregexpr("\\\\ql\\\\li[0-9]+(?:\\\\fi-?[0-9]+)?\\\\ri0 [^\n]*?\\\\cell", p, perl = TRUE))[[1L]]
+    m <- sub("^\\\\ql\\\\li[0-9]+(?:\\\\fi-?[0-9]+)?\\\\ri0 ", "", sub("\\\\cell$", "", m), perl = TRUE)
     gsub("\\u160?", "~", m, fixed = TRUE)
   })
 }
