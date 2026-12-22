@@ -2018,7 +2018,7 @@
     row <- paste0(row, table_cmd$row_end)
     out_rows <- c(out_rows, row)
     rh_row <- as.integer(row_rh %||% rh_full)
-    one <- function(n) .row_twips(rh_row, n, hf_metrics$fs, pad_t + pad_b)
+    one <- function(n) .row_twips(rh_row, n, hf_metrics$fs, pad_t + pad_b, hf[["font"]])
     band_rows[[row_idx]] <- c(wrapped = one(row_lines), plain = one(1L),
                               lines = row_lines)
   }
@@ -3138,8 +3138,8 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
 # rows (as its RTF sets them) no longer fit may push its last rows onto an
 # extra, unnumbered page.  The room and the rows are worked out from what the
 # RTF says (page size, margins, band distances, \trrh, font sizes); the line
-# counts and heights are estimates (text_width_in(), a line 1.15 times the font
-# size), so the message says "may".  Pages are still cut as before.
+# counts and heights are estimates (text_width_in(), a line's height from the
+# font's own spacing, .line_factor()), so the message says "may".  Pages are still cut as before.
 
 # While a band is written: the lines a cell's text may take, and a note of it
 # when it is more than one.  The width of the text is an estimate
@@ -3158,16 +3158,24 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   n
 }
 
-# The height of a line of text of `fs` half-points: 1.15 times the size, the
-# line spacing of the usual fonts (Courier New 1.13, Times New Roman and Arial
-# 1.15).  An estimate, as the text widths are.
-.LINE_FACTOR <- 1.15
-.line_twips <- function(fs) as.numeric(fs) * 10 * .LINE_FACTOR
+# The height of a line of text of `fs` half-points: the font's own line
+# spacing times its size.  Read from the metrics of the fonts the usual three
+# are metric-compatible with (ascent + descent + line gap of Liberation Mono,
+# Serif and Sans, in em): Courier New 1.1328, Times New Roman 1.1499, Arial
+# 1.1499, rounded up to 1.133 and 1.15.  Any other font is taken as 1.15, which
+# is not below these: near the limit a message too many does less harm than
+# one too few.  A line in a font the page does not name (an East Asian slot)
+# may differ.
+.line_factor <- function(font) {
+  switch(.font_key(font %||% .run_ctx$band_font),
+         courier_new = 1.133, times_new_roman = 1.15, arial = 1.15, 1.15)
+}
+.line_twips <- function(fs, font = NULL) as.numeric(fs) * 10 * .line_factor(font)
 
 # A table row of \trrh `rh` (at least; negative: exactly) holding `n` lines of
 # text, `pad` twips of padding above and below.
-.row_twips <- function(rh, n, fs, pad = 0) {
-  text <- n * .line_twips(fs) + pad
+.row_twips <- function(rh, n, fs, pad = 0, font = NULL) {
+  text <- n * .line_twips(fs, font) + pad
   if (is.na(rh) || rh == 0L) text else if (rh < 0L) abs(rh) else max(rh, text)
 }
 
