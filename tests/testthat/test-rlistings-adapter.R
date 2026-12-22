@@ -181,5 +181,5 @@ test_that("FT-IX1232-1 [FR-IX421]: (#1232) an rlistings listing of no row is a p
     expect_identical(attr(pg[[1L]], "rtf_titles"), attr(full[[1L]], "rtf_titles"))
     expect_identical(attr(pg[[1L]], "rtf_footnotes"), attr(full[[1L]], "rtf_footnotes"))
   }
-  expect_match(unlist(attr(as_rtftables(mk(d[0L, ])), "rtf_titles")), "Listing 1")
+  expect_match(unlist(attr(as_rtftables(mk(d[0L, ]))[[1L]], "rtf_titles")), "Listing 1")
 })
