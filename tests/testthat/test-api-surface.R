@@ -69,8 +69,9 @@ test_that("the effective export count is the reviewed number", {
   # validation templates; 114 since 0.9.0 removed the 23 deprecated ones,
   # #788; 115 since #804 added rtf_style(), one style object for every
   # module; 114 since #975 removed rtf_default_format(); 115 since plan_is_empty(), whether
-  # plan_empty() judged a resolved plan empty.)
-  expect_length(.exports(), 115L)
+  # plan_empty() judged a resolved plan empty; 116 since #1220 added
+  # fmt_parts(), the digits of a column of mixed cell forms in line.)
+  expect_length(.exports(), 116L)
 })
 
 test_that("the argument names removed in 0.9.0 are gone (#788)", {

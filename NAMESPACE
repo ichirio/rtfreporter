@@ -186,6 +186,7 @@ export(add_cont_label)
 export(fmt_count_paren)
 export(fmt_value_paren)
 export(fmt_right_align)
+export(fmt_parts)
 export(fmt_count_pct)
 
 # Numeric -> character display formatters (significant digits / decimals)

@@ -799,6 +799,7 @@ returns the table of contents (a data.frame) to edit and pass to
 | `fmt_count_pct(count, pct, pct_unit = "fraction", pct_sign = FALSE)` | builds the cell from two numeric vectors → `" 31 (51.7)"` (padded to a common width); a fraction above 1 warns (pass `pct_unit = "percent"` for 0..100) |
 | `fmt_count_paren(x)` | **takes a character column** of `"69 (80.2%)"` cells and right-justifies the count *and* the parenthetical part so both line up |
 | `fmt_value_paren(x)` | same, when the part before the parenthesis is any text (`"54.2 (11.3)"`), and a bare count (`"0"`) lines up too |
+| `fmt_parts(x)` | **takes a character column** that mixes cell forms (`"75"`, `"129.7 (16.19)"`, `"30 (40.0)"`, `"(<1%)"`, `"18.2 (15.2, 19.6)"`) and pads it so units digits, decimal points, parentheses and commas line up; the cell text is not changed (also `cell_format = "parts"`) |
 | `as_rtftables(x, align_count_pct = TRUE)` | re-parses `"n (xx.x)"` cells and reformats them to one width (the built-in cell format `"count_pct"`); non-matching cells are untouched |
 | `fmt_right_align(x)` | right-justify every non-empty cell to the widest — the minimal `cell_format` template |
 | `fmt_numeric(data, cols, digits =, rounding = "sas")` | numeric columns → formatted text (`"sas"` = SAS-style rounding) |
@@ -1176,7 +1177,7 @@ reference of a difference.
 **Borders:** `rtf_border` `rtf_border_line`
 *(the functions 0.9.0 removed are listed in §13)*
 
-**Formatting:** `fmt_count_paren` `fmt_value_paren`
+**Formatting:** `fmt_count_paren` `fmt_value_paren` `fmt_parts`
 `fmt_right_align` `fmt_count_pct` `fmt_signif`
 `fmt_round` `fmt_numeric` `round_num` `catx` `collapse_repeats`
 `blank_rows_by_change` `blank_rows_by_rule`
