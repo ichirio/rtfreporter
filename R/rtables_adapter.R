@@ -137,7 +137,12 @@
   # rendered stub text (leading spaces), exactly as rtables itself prints it.
   # Without it the indentation is lost (mf_rinfo()$indent is 0 for many
   # layouts), which is why nested PT rows came out flush-left.
-  mf      <- formatters::matrix_form(x, indent_rownames = TRUE)
+  # A listing of no row: matrix_form() stops on it (rlistings 0.2.13, "logical
+  # subscript too long"), so the header and the texts are read from a
+  # one-row stand-in, and its row is dropped below.
+  no_row  <- isTRUE(records) && inherits(x, "listing_df") && nrow(x) == 0L
+  mf      <- formatters::matrix_form(if (no_row) x[NA_integer_, ] else x,
+                                     indent_rownames = TRUE)
   strings <- formatters::mf_strings(mf)
   nlh     <- formatters::mf_nlheader(mf)
   ncol_t  <- ncol(strings)
@@ -146,7 +151,7 @@
   out <- list()
 
   # ---- body data.frame (always; header rows are structural, not metadata) --
-  body_idx <- if (nlh < nrow_t) seq.int(nlh + 1L, nrow_t) else integer(0)
+  body_idx <- if (nlh < nrow_t && !no_row) seq.int(nlh + 1L, nrow_t) else integer(0)
   body     <- strings[body_idx, , drop = FALSE]
   df <- as.data.frame(body, stringsAsFactors = FALSE, optional = TRUE)
   names(df) <- paste0("V", seq_len(ncol_t))
