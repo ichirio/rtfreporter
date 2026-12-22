@@ -3164,8 +3164,8 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
 # Serif and Sans, in em): Courier New 1.1328, Times New Roman 1.1499, Arial
 # 1.1499, rounded up to 1.133 and 1.15.  Any other font is taken as 1.15, which
 # is not below these: near the limit a message too many does less harm than
-# one too few.  A line in a font the page does not name (an East Asian slot)
-# may differ.
+# one too few.  For a Japanese font (MS Mincho, MS Gothic) 1.15 is a guess,
+# not read from the font, and so is a line in an East Asian slot of any font.
 .line_factor <- function(font) {
   switch(.font_key(font %||% .run_ctx$band_font),
          courier_new = 1.133, times_new_roman = 1.15, arial = 1.15, 1.15)

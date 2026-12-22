@@ -36,13 +36,16 @@
 }
 
 # For each max_rows in `rows`: the figure the message gives, NA where none.
-.bw_scan <- function(rows, ..., n = 130L) {
-  vapply(rows, function(r) .bw_by(.bw_render(..., n = n, max_rows = r)), 1L)
+# One table of exactly one full page (a last page of fewer rows may be too tall
+# on its own, which is as it should be, and would make the run uneven).
+.bw_scan <- function(rows, ...) {
+  vapply(rows, function(r) .bw_by(.bw_render(..., n = r, max_rows = r)), 1L)
 }
 
 # The messages on a scan are one run of max_rows values (a page too tall only
-# because the band wraps), the figure counts up by one inside it, and lowering
-# max_rows by it gives a value with no message, one less gives a message.
+# because the band wraps), the figure counts up by one inside it (so it is the
+# least that silences it), and lowering max_rows by it gives a value with no
+# message.
 .bw_expect_exact <- function(rows, by, info) {
   has <- !is.na(by)
   expect_true(any(has), info = info)
@@ -51,8 +54,6 @@
   expect_identical(by[inside], seq_along(inside), info = info)
   lowered <- rows[inside] - by[inside]
   expect_false(any(lowered %in% rows[has]), info = info)
-  expect_true(all((lowered + 1L)[by[inside] > 0L] %in% c(rows[has], rows[inside][1L] - 0L) |
-                    by[inside] == 1L), info = info)
 }
 
 test_that("FT-DC6807 [FR-DC391]: a band line that wraps is said when it makes a page too tall; the figure is the least that silences it; a page that fits, or is too tall without the wrap, says nothing", {
@@ -63,7 +64,7 @@ test_that("FT-DC6807 [FR-DC391]: a band line that wraps is said when it makes a 
   # M = 53 does not (12624).  With a one-line footer the room is 13450: M = 56
   # fits, M = 57 does not.  Heights are rounded so that a doubtful page gets
   # the message: one too many does less harm than one too few.
-  six <- .bw_path(41L)
+  six <- .bw_path(39L)
   rows <- 44:62
   by <- .bw_scan(rows, six)
   expect_match(.bw_render(six, 130L, 54L), "footer's line 1 may take 6 lines", fixed = TRUE)
@@ -85,7 +86,7 @@ test_that("FT-DC6807 [FR-DC391]: a band line that wraps is said when it makes a 
 
 test_that("FT-DC6807 [FR-DC391]: the same holds on other pages, fonts and sizes, with a header band, and both bands", {
   cases <- list(
-    list(info = "landscape, 3-line footer", footer = .bw_path(12L),
+    list(info = "landscape, 3-line footer", footer = .bw_path(20L),
          orientation = "landscape", rows = 30:48),
     list(info = "A4 portrait, 8 pt Arial", footer = .bw_path(30L), paper = "A4",
          font = "Arial", fs = 16L, rows = 50:90),
@@ -101,8 +102,9 @@ test_that("FT-DC6807 [FR-DC391]: the same holds on other pages, fonts and sizes,
     by <- do.call(.bw_scan, args[c("rows", setdiff(names(args), "rows"))])
     .bw_expect_exact(cs$rows, by, cs$info)
   }
-  # a header line that wraps is named as the header's
-  expect_match(.bw_render("x", 130L, 60L, header = rtf_header(list(c(l = .bw_path(30L))))),
+  # a header line that wraps is named as the header's: 5 lines, so the room is
+  # 15840 - (1080 + 5 * 204) - 1310 = 12430, and 54 rows need 12624
+  expect_match(.bw_render("x", 130L, 54L, header = rtf_header(list(c(l = .bw_path(30L))))),
                "the page header's line 1 may take", fixed = TRUE)
 })
 
