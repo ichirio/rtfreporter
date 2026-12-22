@@ -4198,3 +4198,46 @@ test_that("an inner key's span is one cell per value under each outer one (a Tot
                    matrix(2:9, nrow = 2L))
   expect_identical(unlist(ch[[2L]]), c("", rep(c("F", "M"), 4L)))
 })
+
+# a header cell that spans a column key says its N at that key's level, also
+# when its columns are one (a group with a single column)
+hn_plan <- function(values) {
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  ard <- cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))
+  d <- suppressMessages(normalize_ard(ard))
+  # (Xanomeline Low Dose has no M column: no row of it in the ARD)
+  d <- d[!(d$TRT == "Xanomeline Low Dose" & d$SEX == "M"), ]
+  cells <- data.frame(
+    line = c(1, 1, 2, 2), cols = c("row_label", ".values"),
+    span = c(NA, "TRT", NA, "each"), text = c("", "{col1} (N={n})", "", "{col2}"))
+  p <- table_plan(d, cols = c("TRT", "SEX"), rows = c(group = "variable")) |>
+    plan_cells(notes = FALSE) |> plan_cells("{n}") |>
+    plan_stub(name = "row_label", before = TRUE) |>
+    plan_col_header(header = cells, values = values)
+  out <- suppressMessages(plan_apply(p))
+  first <- if (inherits(out, "rtftable")) out else out[[1L]]
+  vapply(first$col_header[[1L]], function(z) as.character(z$label), "")
+}
+
+test_that("a header's {n} of a spanning cell: the arm's N also over one column; an own full key first; never another group's", {
+  skip_if_not_installed("cards")
+  arms <- c("Placebo" = 86, "Xanomeline High Dose" = 84, "Xanomeline Low Dose" = 84)
+  # Xanomeline Low Dose has the F column only
+  expect_identical(hn_plan(arms)[-1L], c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=84)"))
+  # a number for the group's own full key still wins
+  own <- c(arms, "Xanomeline Low Dose____F" = 50)
+  expect_identical(hn_plan(own)[-1L], c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=50)"))
+  # a group the vector does not have stays NA (with the warning), another group's number is not taken
+  expect_warning(x <- hn_plan(arms[c("Placebo", "Xanomeline High Dose")]), "could not be read")
+  expect_identical(x[-1L], c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=NA)"))
+})
+
+test_that("a leaf cell's {n} over arm x sex is not the arm's (no outer level taken for a leaf)", {
+  skip_if_not_installed("cards")
+  f <- rtfreporter:::.plan_header_fill
+  h <- rtf_col_header(list(col_cell(1, ""), col_cell(2, "{n}")), c("Term", "{n}"))
+  expect_warning(out <- f(h, c("A" = 30), c("A____x"), 1L, "____"), "could not be read")
+  expect_identical(out[[2L]], c("Term", "NA"))
+})
