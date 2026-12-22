@@ -927,9 +927,14 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
         v <- vapply(page_names[pos], function(cc) path_of(cc, sp), "")
         unname(split(pos, factor(v, levels = unique(v))))
       }
+    # a cell that spans a column key says its number at that key's level
+    # (its columns may be one: an arm with a single column, whose own full
+    # key the numbers do not carry)
+    nd <- if (!is.null(sp) && !identical(sp, "each")) match(sp, keys)
     for (g in groups) {
       units[[length(units) + 1L]] <- list(
         line = cl[["line"]], pos = range(g), text = cl[["text"]] %||% "",
+        n_depth = if (length(g) == 1L && grepl("{n", cl[["text"]] %||% "", fixed = TRUE)) nd,
         align = cl[["align"]], bold = cl[["bold"]],
         top = cl[["border_top"]], bottom = cl[["border_bottom"]])
     }
@@ -939,7 +944,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
     u <- Filter(function(x) identical(x$line, ln), units)
     u <- u[order(vapply(u, function(x) x$pos[1L], 1L))]
     plain <- all(vapply(u, function(x) x$pos[1L] == x$pos[2L] &&
-      is.null(x$align) && is.null(x$bold) && is.null(x$top) &&
+      is.null(x$n_depth) && is.null(x$align) && is.null(x$bold) && is.null(x$top) &&
       is.null(x$bottom), NA))
     if (plain) {
       r <- rep("", n)
@@ -954,7 +959,9 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       b <- list(top = x$top, bottom = x$bottom)
       b <- b[!vapply(b, is.null, NA)]
       if (length(b)) a$border <- do.call(rtf_border, b)
-      do.call(col_cell, a)
+      cc <- do.call(col_cell, a)
+      if (!is.null(x$n_depth)) attr(cc, "n_depth") <- x$n_depth
+      cc
     })
   })
   do.call(rtf_col_header, rows)
@@ -7497,7 +7504,7 @@ plan_n_candidates <- function(.plan) {
     }
     sum(suppressWarnings(as.numeric(unlist(v[.plan_n_once(v, keep)]))), na.rm = TRUE)
   }
-  one <- function(tpl, col, over = character(0)) {
+  one <- function(tpl, col, over = character(0), n_depth = NULL) {
     if (!is.character(tpl) || !length(tpl) ||
         !grepl("{", tpl, fixed = TRUE)) {
       return(tpl)
@@ -7578,6 +7585,15 @@ plan_n_candidates <- function(.plan) {
             pp[depth] %in% total_col && !(key %in% names(v))) {
           key <- paste(pp[seq_len(depth - 1L)], collapse = sep)
         }
+        # a cell that spans a key (its columns may be one) with no number
+        # of its own key: the nearest OUTER level it spans, never another
+        # group's
+        if (!is.null(n_depth) && !is.null(key) && !(key %in% names(v))) {
+          up <- vapply(rev(seq_len(min(n_depth, depth - 1L))), function(d)
+            paste(pp[seq_len(d)], collapse = sep), "")
+          up <- up[up %in% names(v)]
+          if (length(up)) key <- up[1L]
+        }
         out <- gsub(tk, say(lookup(v, key, all_cols), nm), out,
                     fixed = TRUE)
       }
@@ -7616,7 +7632,7 @@ plan_n_candidates <- function(.plan) {
       return(lapply(r, function(cc) {
         if (inherits(cc, "rtf_col_cell")) {
           cc$label <- one(cc$label, cell_col(cc$pos),
-                          cell_cols(cc$pos))
+                          cell_cols(cc$pos), attr(cc, "n_depth", exact = TRUE))
         }
         cc
       }))
