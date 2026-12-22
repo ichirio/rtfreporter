@@ -1888,11 +1888,12 @@
   pad_r <- as.integer(hf$cell_padding_right_twips %||% doc_pad_r %||%
                        defaults$default_cell_padding_right_twips %||% 0L)
   # Top / bottom (#125): the same chain, written into each cell definition.
-  vpad_cmd <- .cell_vpad_cmd(
-    hf$cell_padding_top_twips    %||% doc_pad_t %||%
-      defaults$default_cell_padding_top_twips    %||% 0L,
-    hf$cell_padding_bottom_twips %||% doc_pad_b %||%
-      defaults$default_cell_padding_bottom_twips %||% 0L)
+  pad_t <- hf$cell_padding_top_twips    %||% doc_pad_t %||%
+    defaults$default_cell_padding_top_twips    %||% 0L
+  pad_b <- hf$cell_padding_bottom_twips %||% doc_pad_b %||%
+    defaults$default_cell_padding_bottom_twips %||% 0L
+  vpad_cmd <- .cell_vpad_cmd(pad_t, pad_b)
+  band_rows <- list()  # per row: the band's height with and without wrapping
 
   # The band's border is the whole zone's, resolved over the rows written
   # (after drop_empty_rows): top above the first, bottom below the last,
@@ -1988,6 +1989,7 @@
         row <- paste0(row, .cmd_fmt(table_cmd$cell_boundary_template, list(cx = cx)))
       }
     }
+    row_lines <- 1L
     for (i in seq_len(n_cols)) {
       at <- switch(aligns[i], left = align_cmd$left, right = align_cmd$right,
                    center = align_cmd$center, align_cmd$default)
@@ -2003,18 +2005,27 @@
         txt <- paste0("\\cf", as.integer(color_idx), " ", txt, "\\cf1 ")
       }
       # a page band's line that wraps is noted (#1207): said after the
-      # render when a page of the section is full (.band_wrap_message())
+      # render when a page of the section is too tall for it
+      # (.band_wrap_message())
       if (band && nzchar(txt)) {
-        .note_band_wrap(txt, cellx[i] - (if (i > 1L) cellx[i - 1L] else 0L) - pad_l - pad_r,
-                        hf[["font"]], hf_metrics$fs, is_footer, row_idx)
+        row_lines <- max(row_lines, .note_band_wrap(
+          txt, cellx[i] - (if (i > 1L) cellx[i - 1L] else 0L) - pad_l - pad_r,
+          hf[["font"]], hf_metrics$fs, is_footer, row_idx))
       }
       row <- paste0(row,
                     at, "\\li", pad_l, "\\ri", pad_r, hf_fs, " ", txt, "\\cell")
     }
     row <- paste0(row, table_cmd$row_end)
     out_rows <- c(out_rows, row)
+    rh_row <- as.integer(row_rh %||% rh_full)
+    one <- function(n) .row_twips(rh_row, n, hf_metrics$fs, pad_t + pad_b)
+    band_rows[[row_idx]] <- c(wrapped = one(row_lines), plain = one(1L),
+                              lines = row_lines)
   }
 
+  if (band) {
+    attr(out_rows, "band_rows") <- band_rows
+  }
   out_rows
 }
 
@@ -2748,6 +2759,9 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   .run_ctx$program_done <- FALSE
   .run_ctx$text_border_warned <- FALSE
   .run_ctx$band_wraps <- list()
+  .run_ctx$band_pages <- list()
+  .run_ctx$band_geom <- NULL
+  .run_ctx$band_box <- NULL
   .run_ctx$time <- .resolve_render_time()
   .run_ctx$tokens <- .user_tokens(
     if (inherits(report, "rtf_document")) report$document$tokens)
@@ -2757,6 +2771,9 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
     .run_ctx$program_done <- NULL
     .run_ctx$text_border_warned <- NULL
     .run_ctx$band_wraps <- NULL
+    .run_ctx$band_pages <- NULL
+    .run_ctx$band_geom <- NULL
+    .run_ctx$band_box <- NULL
     .run_ctx$band_section <- NULL
     .run_ctx$band_font <- NULL
     .run_ctx$time <- NULL
@@ -2919,6 +2936,10 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   prev_footer_hf <- NULL
 
   .run_ctx$band_font <- primary_font
+  .run_ctx$band_box <- list(h = page_defaults$height_twips,
+                            mt = page_defaults$margin_top_twips,
+                            mb = page_defaults$margin_bottom_twips,
+                            hy = header_dist_twips, fy = footer_dist_twips)
   for (rs_idx in seq_along(resolved_sections)) {
     rs      <- resolved_sections[[rs_idx]]
     pg_from <- rs$from_page
@@ -2989,6 +3010,7 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
         "\\footery",  footer_dist_twips
       ))
 
+      n_wraps <- length(.run_ctx$band_wraps)
       header_rtf <- .render_header_footer(cur_header_hf, writable_w, is_footer = FALSE, band = TRUE,
                                           current_page = pg_for_hf, total_pages = total_pages,
                                           color_index_map = color_index_map,
@@ -3007,6 +3029,13 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
                                           doc_markup = doc_markup,
           font_index_map = font_index_map,
           doc_pad_t = doc_pad_t, doc_pad_b = doc_pad_b)
+
+      # what the bands take of the page, for the message on a band line that
+      # wraps (.band_wrap_message()): only when one of them may
+      .run_ctx$band_geom <- list(
+        header = .band_height(attr(header_rtf, "band_rows")),
+        footer = .band_height(attr(footer_rtf, "band_rows")),
+        wraps = .run_ctx$band_wraps[seq_len(length(.run_ctx$band_wraps) - n_wraps) + n_wraps])
 
       # The watermark shape lives in the header group so it repeats on every
       # page of the section.  It goes in even when there is no header text --
@@ -3061,7 +3090,9 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
 
       # The page's segments, top to bottom (R/render_page.R): a page of one
       # and a page of several are drawn the same way.
-      lines <- c(lines, .render_page_segments(.page_segments(page), p_idx, page_ctx))
+      page_lines <- .render_page_segments(.page_segments(page), p_idx, page_ctx)
+      .note_page_geom(p_idx, page_lines, font_half_points)
+      lines <- c(lines, page_lines)
 
       # End-of-page break.  A table must be terminated before any paragraph-level
       # break or the document close, or strict readers absorb the break into the
@@ -3094,7 +3125,7 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
 
   lines <- c(lines, doc_cmd$document_close)
   writeLines(lines, con = file_path, useBytes = TRUE)
-  .band_wrap_message(report)
+  .band_wrap_message()
   invisible(file_path)
 }
 
@@ -3102,58 +3133,151 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
 #
 # Rows a page are a count (`max_rows`), not a height, and nothing is measured
 # (rtf_layout()).  A header / footer line longer than its cell wraps, so the
-# band takes more lines than the page was cut for; on a page holding
-# `max_rows` rows that may push the last rows onto an extra, unnumbered page.
-# The lines are an estimate (text_width_in(), the band's font), so the message
-# says "may", and is said only when a page of the band's section is full.
+# band takes more lines than one, and the body, which Word and LibreOffice
+# move off a band that is taller than its margin, has less room.  A page whose
+# rows (as its RTF sets them) no longer fit may push its last rows onto an
+# extra, unnumbered page.  The room and the rows are worked out from what the
+# RTF says (page size, margins, band distances, \trrh, font sizes); the line
+# counts and heights are estimates (text_width_in(), a line 1.15 times the font
+# size), so the message says "may".  Pages are still cut as before.
 
-# While a band is written: note a cell whose text is wider than the cell.
+# While a band is written: the lines a cell's text may take, and a note of it
+# when it is more than one.  The width of the text is an estimate
+# (text_width_in(), the band's font).
 .note_band_wrap <- function(txt, width, font, fs, is_footer, row_idx) {
-  if (is.null(.run_ctx$band_wraps)) return(invisible(NULL))  # outside a render
+  if (is.null(.run_ctx$band_wraps)) return(1L)  # outside a render
   plain <- gsub("\\\\[a-z]+-?[0-9]* ?", "", txt)
   plain <- gsub("[{}]", "", plain)
   w <- text_width_in(plain, font %||% .run_ctx$band_font, fs) * 1440
-  n <- as.integer(ceiling(w / max(1, width)))
-  if (n <= 1L) return(invisible(NULL))
-  .run_ctx$band_wraps[[length(.run_ctx$band_wraps) + 1L]] <- list(
-    band = if (is_footer) "footer" else "header", row = row_idx, lines = n,
-    pages = .run_ctx$band_section)
+  n <- max(1L, as.integer(ceiling(w / max(1, width))))
+  if (n > 1L) {
+    .run_ctx$band_wraps[[length(.run_ctx$band_wraps) + 1L]] <- list(
+      band = if (is_footer) "footer" else "header", row = row_idx, lines = n,
+      pages = .run_ctx$band_section)
+  }
+  n
+}
+
+# The height of a line of text of `fs` half-points: 1.15 times the size, the
+# line spacing of the usual fonts (Courier New 1.13, Times New Roman and Arial
+# 1.15).  An estimate, as the text widths are.
+.LINE_FACTOR <- 1.15
+.line_twips <- function(fs) as.numeric(fs) * 10 * .LINE_FACTOR
+
+# A table row of \trrh `rh` (at least; negative: exactly) holding `n` lines of
+# text, `pad` twips of padding above and below.
+.row_twips <- function(rh, n, fs, pad = 0) {
+  text <- n * .line_twips(fs) + pad
+  if (is.na(rh) || rh == 0L) text else if (rh < 0L) abs(rh) else max(rh, text)
+}
+
+# What a page's RTF takes of the page's height, from the rows and paragraphs it
+# says (\trrh, the font size, \sb / \sa, \line), and the height of its commonest
+# row.  NULL when the page holds a picture (nothing is measured there).
+.page_content_twips <- function(lines, fs) {
+  txt <- paste(lines, collapse = "\n")
+  if (grepl("\\pict", txt, fixed = TRUE)) return(NULL)
+  txt <- gsub("{\\pard\\fs2\\par\\page\\pard\\fs2\\par}", "", txt, fixed = TRUE)
+  last_int <- function(re, x, default) {
+    m <- regmatches(x, gregexpr(re, x, perl = TRUE))[[1L]]
+    if (length(m)) as.numeric(sub("^\\D*", "", m[length(m)])) else default
+  }
+  n_of <- function(re, x) {
+    m <- gregexpr(re, x, perl = TRUE)[[1L]]
+    if (m[1L] < 0L) 0L else length(m)
+  }
+  chunks <- strsplit(paste0(txt, "\n"), "\\row", fixed = TRUE)[[1L]]
+  total <- 0
+  rows <- numeric(0)
+  for (ch in chunks) {
+    at <- gregexpr("\\trowd", ch, fixed = TRUE)[[1L]]
+    pre <- if (at[1L] > 0L) substr(ch, 1L, at[length(at)] - 1L) else ch
+    row <- if (at[1L] > 0L) substr(ch, at[length(at)], nchar(ch)) else NULL
+    pieces <- strsplit(pre, "\\\\par(?![a-z])", perl = TRUE)[[1L]]
+    npar <- n_of("\\\\par(?![a-z])", pre)
+    for (pc in pieces[seq_len(min(npar, length(pieces)))]) {
+      lh <- .line_twips(last_int("\\\\fs\\d+", pc, fs))
+      total <- total + (1 + n_of("\\\\line(?![a-z])", pc)) * lh +
+        last_int("\\\\sb\\d+", pc, 0) + last_int("\\\\sa\\d+", pc, 0)
+    }
+    if (!is.null(row)) {
+      rh <- last_int("\\\\trrh-?\\d+", sub("^[^\\\\]*", "", row), NA)
+      rh <- if (grepl("\\trrh-", row, fixed = TRUE)) -abs(rh) else rh
+      n <- 1L + n_of("\\\\line(?![a-z])", row) + n_of("\\\\par(?![a-z])", row)
+      pad <- last_int("\\\\clpadt\\d+", row, 0) + last_int("\\\\clpadb\\d+", row, 0)
+      h <- .row_twips(rh, n, last_int("\\\\fs\\d+", row, fs), pad)
+      total <- total + h
+      rows <- c(rows, h)
+    }
+  }
+  row_h <- if (length(rows)) as.numeric(names(which.max(table(rows)))) else NA_real_
+  list(height = total, row = row_h)
+}
+
+# The room a page's body has: the page less what the margins, and a band that
+# is taller than its margin, take (Word and LibreOffice grow a band up from its
+# distance to the page edge and move the body off it).
+.page_room_twips <- function(box, header_h, footer_h) {
+  top <- if (header_h > 0) max(box$mt, box$hy + header_h) else box$mt
+  bot <- if (footer_h > 0) max(box$mb, box$fy + footer_h) else box$mb
+  box$h - top - bot
+}
+
+# After a page's RTF is made: what it takes, against what the page has with
+# the band lines as they wrap and as one line each.
+.note_page_geom <- function(p_idx, lines, fs) {
+  g <- .run_ctx$band_geom
+  if (is.null(g) || is.null(.run_ctx$band_box)) return(invisible(NULL))
+  m <- .page_content_twips(lines, fs)
+  if (is.null(m) || !length(g$wraps)) return(invisible(NULL))
+  box <- .run_ctx$band_box
+  .run_ctx$band_pages[[as.character(p_idx)]] <- list(
+    content = m$height, row = m$row,
+    room = .page_room_twips(box, g$header["wrapped"], g$footer["wrapped"]),
+    room_plain = .page_room_twips(box, g$header["plain"], g$footer["plain"]),
+    wraps = g$wraps)
   invisible(NULL)
 }
 
-# A page is full when one of its tables was cut at `max_rows` there
-# (as_rtftables() marks such a page: attr "rtf_page_full").
-.page_is_full <- function(page) {
-  any(vapply(.page_segments(page), function(s) {
-    isTRUE(attr(s[["content"]], "rtf_page_full", exact = TRUE))
-  }, logical(1L)))
+# A band's height as it wraps and as one line a row, from what
+# .render_header_footer() noted of its rows.
+.band_height <- function(band_rows) {
+  if (!length(band_rows)) return(c(wrapped = 0, plain = 0))
+  c(wrapped = sum(vapply(band_rows, `[[`, 0, "wrapped")),
+    plain = sum(vapply(band_rows, `[[`, 0, "plain")))
 }
 
-# After the render: one message for the band lines that wrap where a page of
-# their section is full.
-.band_wrap_message <- function(report) {
-  wraps <- .run_ctx$band_wraps
-  if (!length(wraps)) return(invisible(NULL))
-  full <- which(vapply(report$pages, .page_is_full, logical(1L)))
-  if (!length(full)) return(invisible(NULL))
-  key <- vapply(wraps, function(w) paste(w$band, w$row), character(1L))
-  out <- character(0)
-  for (k in unique(key)) {
-    ws    <- wraps[key == k]
-    n     <- max(vapply(ws, function(w) w$lines, integer(1L)))
-    pages <- sort(unique(unlist(lapply(ws, function(w) {
-      full[full >= w$pages[1L] & full <= w$pages[2L]]
-    }))))
-    if (!length(pages)) next
-    out <- c(out, sprintf(
-      "  the page %s's line %d may take %d lines; full page%s %s: lower `max_rows` by %d",
-      ws[[1L]]$band, ws[[1L]]$row, n, if (length(pages) > 1L) "s" else "",
-      .page_list_text(pages), n - 1L))
+# After the render: one message for the pages that the band lines that wrap
+# make too tall, with by how many rows to lower max_rows.  A page is told of
+# when its content takes more than its body has with the bands as they wrap,
+# and not more than it has with one line a row (a page too tall without the
+# wrap is no band's doing).  The number is the rows of the page's commonest
+# height that the excess takes, so with that many rows fewer the page fits.
+.band_wrap_message <- function() {
+  pages <- .run_ctx$band_pages
+  if (!length(pages)) return(invisible(NULL))
+  said <- list()
+  for (nm in names(pages)) {
+    pg <- pages[[nm]]
+    over <- pg$content - pg$room
+    if (!(over > 0) || pg$content > pg$room_plain || !is.finite(pg$row) ||
+        pg$row <= 0) next
+    by <- as.integer(ceiling(over / pg$row))
+    what <- paste(vapply(pg$wraps, function(w) {
+      sprintf("the page %s's line %d may take %d lines", w$band, w$row, w$lines)
+    }, character(1L)), collapse = ", ")
+    key <- paste(what, by, sep = "\r")
+    said[[key]] <- list(what = what, by = by,
+                        pages = c(said[[key]]$pages, as.integer(nm)))
   }
-  if (!length(out)) return(invisible(NULL))
+  if (!length(said)) return(invisible(NULL))
+  out <- vapply(said, function(s) {
+    sprintf("  %s; page%s %s: lower `max_rows` by %d", s$what,
+            if (length(s$pages) > 1L) "s" else "", .page_list_text(sort(s$pages)), s$by)
+  }, character(1L))
   message(paste(c(
-    "A header / footer line may be longer than its cell, so it wraps, and the page may then spill its last rows onto an extra, unnumbered page (the widths are estimates):",
-    out), collapse = "\n"))
+    "A header / footer line may be longer than its cell, so it wraps, and the page may then be too tall for its rows: it spills its last rows onto an extra, unnumbered page (the widths and line heights are estimates):",
+    unname(out)), collapse = "\n"))
   invisible(NULL)
 }
 

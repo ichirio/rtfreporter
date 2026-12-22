@@ -150,11 +150,12 @@ that can be passed to \code{rtf_section()}.
 }
 \details{
 A band line longer than its cell wraps: nothing is cut, but the band then
-takes more lines than the page's rows (\code{max_rows}) were counted for, and a
-full page may spill its last rows onto an extra, unnumbered page.  When
-a line may wrap and a page of its section is full, \code{\link[=generate_rtfreport]{generate_rtfreport()}}
-says so in a message, with the pages and by how much to lower \code{max_rows}
-(the widths are estimates; the pages are left as they are).
+takes more lines, and the page's body has less room than the rows
+(\code{max_rows}) were counted for, so a page may spill its last rows onto an
+extra, unnumbered page.  When a line may wrap and a page of its section
+then no longer fits, \code{\link[=generate_rtfreport]{generate_rtfreport()}} says so in a message, with the
+pages and the least number of rows by which to lower \code{max_rows} (the
+widths and line heights are estimates; the pages are left as they are).
 }
 \examples{
 hdr <- rtf_header(
