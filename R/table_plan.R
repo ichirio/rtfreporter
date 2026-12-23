@@ -7633,13 +7633,10 @@ plan_n_candidates <- function(.plan) {
           key <- paste(pp[seq_len(depth - 1L)], collapse = sep)
         }
         # a cell that spans a key (its columns may be one) with no number
-        # of its own key: the nearest OUTER level it spans, never another
-        # group's
+        # of its own full key: the number at the key it spans, never a group's
+        # further out (over arm x sex, "Female" is not the arm's, #1252)
         if (!is.null(n_depth) && !is.null(key) && !(key %in% names(v))) {
-          up <- vapply(rev(seq_len(min(n_depth, depth - 1L))), function(d)
-            paste(pp[seq_len(d)], collapse = sep), "")
-          up <- up[up %in% names(v)]
-          if (length(up)) key <- up[1L]
+          key <- paste(pp[seq_len(min(n_depth, depth))], collapse = sep)
         }
         out <- gsub(tk, say(lookup(v, key, all_cols), nm), out,
                     fixed = TRUE)
