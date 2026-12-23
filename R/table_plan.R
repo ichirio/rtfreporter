@@ -7670,8 +7670,11 @@ plan_n_candidates <- function(.plan) {
         r <- c(lead, rep("", n_lead - length(lead)),
                rep(r[length(r)], length(cols)))
       }
+      # (a cell over one spread column sums to that column, as a styled
+      # cell does; the stub's cell, over none, to every column)
       for (i in seq_along(r)) {
-        r[i] <- one(r[i], if (i > n_lead) cols[i - n_lead] else NULL)
+        cl <- if (i > n_lead) cols[i - n_lead] else NULL
+        r[i] <- one(r[i], cl, over = cl %||% character(0))
       }
       return(r)
     }

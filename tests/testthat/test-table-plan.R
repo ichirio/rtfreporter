@@ -4368,3 +4368,31 @@ test_that("FT-PL1251 [FR-PL1027]: a header cell with a text over columns that ar
   # a blank cell over such columns, as before
   expect_no_error(suppressMessages(run("SEX = F", "")))
 })
+
+test_that("FT-PL1254 [FR-PL1029]: {n:sum} of a cell on a plain line over one column is that column's N; the stub's cell sums every column", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL[cards::ADSL$ARM != "Xanomeline Low Dose", ]
+  adsl$TRT <- as.character(adsl$ARM)
+  adsl$SEX <- as.character(adsl$SEX)
+  adsl$AGEG <- ifelse(adsl$AGE < 75, "YOUNG", "OLD")
+  ard <- cards::bind_ard(
+    cards::ard_tabulate(adsl, variables = TRT),
+    cards::ard_tabulate(adsl, by = c(TRT, AGEG), variables = SEX))
+  nv <- c(table(adsl$TRT), table(paste(adsl$TRT, adsl$AGEG, sep = "____")))
+  cells <- data.frame(line = c("1", "1", "2"), cols = c("row_label", ".values", "Placebo____OLD"),
+                      span = c(NA, "each", NA), text = c("ALL={n:sum}", "{col}={n:sum}", "P={n:sum}"))
+  p <- suppressMessages(normalize_ard(ard)) |>
+    table_plan(cols = c("TRT", "AGEG"), rows = c(group = "variable")) |>
+    plan_cells(categorical = "{n}", notes = FALSE) |>
+    plan_stub(name = "row_label", before = TRUE) |>
+    plan_col_header(header = cells, values = nv)
+  out <- suppressWarnings(suppressMessages(plan_apply(p, "pages")))
+  ch <- (if (inherits(out, "rtftable")) out else out[[1L]])$col_header
+  lab <- function(line) unname(vapply(ch[[line]], function(z) as.character(if (is.list(z)) z$label else z), ""))
+  # the stub's cell: every column (86 + 84); each column's own under it
+  expect_identical(lab(1L), c(sprintf("ALL=%d", sum(table(adsl$TRT))),
+                              sprintf("OLD=%d", nv[["Placebo____OLD"]]), sprintf("YOUNG=%d", nv[["Placebo____YOUNG"]]),
+                              sprintf("OLD=%d", nv[["Xanomeline High Dose____OLD"]]), sprintf("YOUNG=%d", nv[["Xanomeline High Dose____YOUNG"]])))
+  # a plain cell over one column on a line of its own
+  expect_true(sprintf("P=%d", nv[["Placebo____OLD"]]) %in% lab(2L))
+})
