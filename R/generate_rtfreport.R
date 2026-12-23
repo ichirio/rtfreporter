@@ -2600,7 +2600,8 @@
 #' @param report *Superseded* by `doc` (the name the other document
 #'   functions use); documented, still working, not warned.
 #' @param file_path Output RTF file path.  `NULL` (default): the document's
-#'   own, `rtf_document(file = )`; one given here wins.
+#'   own, `rtf_document(file = )`; one given here wins.  With neither, no file
+#'   is written and the RTF text is returned.
 #' @param overwrite Logical; whether to write over an existing file.  `TRUE`
 #'   (the default): a report program is run again and again,
 #'   as `write.csv()` and `ggsave()` write over theirs.  `FALSE` stops when the
@@ -2677,7 +2678,11 @@
 #' generate_rtfreport(doc, "t_dm.rtf")
 #' ```
 #'
-#' @return Invisibly returns `file_path`.
+#' @return Invisibly returns `file_path` when a file is written.  With no file
+#'   (no `file_path` and no `rtf_document(file = )`), the RTF text, one string
+#'   with a newline after each line (the file's bytes, as `writeLines()` writes
+#'   them on Linux and macOS), returned visibly, as `write.csv()` prints its text
+#'   when it has no file.
 #'
 #' @seealso [rtf_document()] / [rtf_tables()] to compose the report, and
 #'   [assemble_rtf()] to concatenate several rendered files into one deliverable.
@@ -2723,12 +2728,10 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   if (is.null(file_path) && inherits(report, "rtf_document")) {
     file_path <- report$document$file
   }
-  if (is.null(file_path)) {
-    stop("generate_rtfreport(): no file to write -- give `file_path`, or ",
-         "the document's with `rtf_document(file = )`.", call. = FALSE)
-  }
-  if (!is.character(file_path) || length(file_path) != 1L || is.na(file_path) ||
-      !nzchar(file_path)) {
+  # no file anywhere: the RTF text is returned instead (#1174)
+  to_text <- is.null(file_path)
+  if (!to_text && (!is.character(file_path) || length(file_path) != 1L || is.na(file_path) ||
+      !nzchar(file_path))) {
     stop("`file_path` must be a single string: the RTF file's path.", call. = FALSE)
   }
   # "yes" or NA used to be read as FALSE without a word
@@ -2772,7 +2775,7 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
     stop("`doc` must be an rtf_document (from rtf_document()) or rtfreport object.",
          call. = FALSE)
   }
-  if (file.exists(file_path) && !isTRUE(overwrite)) {
+  if (!to_text && file.exists(file_path) && !isTRUE(overwrite)) {
     stop("`file_path` already exists and `overwrite = FALSE`.", call. = FALSE)
   }
 
@@ -3093,6 +3096,10 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
   }
 
   lines <- c(lines, doc_cmd$document_close)
+  if (to_text) {
+    .band_wrap_message(report)
+    return(paste0(lines, "\n", collapse = ""))
+  }
   writeLines(lines, con = file_path, useBytes = TRUE)
   .band_wrap_message(report)
   invisible(file_path)
