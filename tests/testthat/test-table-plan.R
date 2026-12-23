@@ -4264,7 +4264,7 @@ hl_plan <- function(label_text, arm_text, values = c("Placebo" = 86, "Xanomeline
     plan_col_header(header = cells, values = values)
   out <- suppressMessages(plan_apply(p))
   first <- if (inherits(out, "rtftable")) out else out[[1L]]
-  vapply(first$col_header[[1L]], function(z) as.character(if (is.list(z)) z$label else z), "")
+  unname(vapply(first$col_header[[1L]], function(z) as.character(if (is.list(z)) z$label else z), ""))
 }
 
 test_that("FT-PL1242 [FR-PL1026]: two plain cells on one column of a header line: the later one stands, with {n} of a spanning cell on the line (#1237) and without", {
