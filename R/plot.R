@@ -143,7 +143,7 @@ plot.rtftable <- function(x, width = 8, ...) {
   xs <- c(0, cumsum(rel) / sum(rel)) * width
 
   # Header rows: count = length(col_header) + spanning row(s).
-  n_header_rows <- length(x$col_header %||% list(names(ref_df)))
+  n_header_rows <- length(x[["col_header"]] %||% list(names(ref_df)))
   if (!is.null(x$spanning_header) && length(x$spanning_header) > 0L) {
     n_header_rows <- n_header_rows + 1L
   }

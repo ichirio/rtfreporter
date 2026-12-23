@@ -240,7 +240,7 @@ header_map <- function(x) {
   }
 
   for (i in seq_along(pages)) {
-    h <- pages[[i]]$col_header
+    h <- pages[[i]][["col_header"]]
     if (is.null(h)) next
     if (is.character(h)) h <- list(h)
     for (r in seq_along(h)) {

@@ -2545,6 +2545,17 @@ test_that("plan_nest() puts a variable's rows under one level of another", {
   expect_identical(as.character(n2$label[3]), paste0(strrep(intToUtf8(160L), 2L), "Sub A"))
 })
 
+test_that("plan_nest() finds the label column when rows = \"variable\" and plan_labels(variable = ) are both given", {
+  skip_if_no_cards2()
+  p <- table_plan(nz(nest_ard()), cols = "TRT", rows = "variable") |>
+    plan_labels(variable = c(RACE = "Race, n (%)", RSUB = "Black sub")) |>
+    plan_cells(categorical = "{n} ({p:.1f%})", notes = FALSE)
+  nested <- plan_apply(p |> plan_nest(RSUB = c(RACE = "Black")), "table")
+  pad <- strrep(intToUtf8(160L), 4L)
+  expect_identical(as.character(nested$label),
+                   c("White", "Black", paste0(pad, c("Sub A", "Sub B", "Sub C")), "American Indian"))
+})
+
 test_that("plan_nest() says what is wrong", {
   skip_if_no_cards2()
   p <- table_plan(nz(nest_ard()), cols = "TRT", rows = c(group = "variable")) |>
@@ -4240,4 +4251,50 @@ test_that("a leaf cell's {n} over arm x sex is not the arm's (no outer level tak
   h <- rtf_col_header(list(col_cell(1, ""), col_cell(2, "{n}")), c("Term", "{n}"))
   expect_warning(out <- f(h, c("A" = 30), c("A____x"), 1L, "____"), "could not be read")
   expect_identical(out[[2L]], c("Term", "NA"))
+})
+
+# a header line of plain cells says one thing a column: of two cells on the same
+# column the later one stands, with or without the N of a spanning cell (#1237
+# stopped such a line with "overlaps the previous cell")
+hl_plan <- function(label_text, arm_text, values = c("Placebo" = 86, "Xanomeline High Dose" = 84,
+                                                     "Xanomeline Low Dose" = 84), align = NULL) {
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  ard <- cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))
+  d <- suppressMessages(normalize_ard(ard))
+  d <- d[d$SEX == "F", ]   # one column an arm: a spanning cell over a single column
+  cells <- data.frame(
+    line = c(rep(1, length(label_text) + 1L), 2, 2), cols = c(rep("row_label", length(label_text)), ".values", "row_label", ".values"),
+    span = c(rep(NA, length(label_text)), "TRT", NA, "each"),
+    text = c(label_text, arm_text, "", "{col2}"))
+  if (!is.null(align)) cells$align <- c(align, rep(NA, nrow(cells) - length(align)))
+  p <- table_plan(d, cols = c("TRT", "SEX"), rows = c(group = "variable")) |>
+    plan_cells(notes = FALSE) |> plan_cells("{n}") |>
+    plan_stub(name = "row_label", before = TRUE) |>
+    plan_col_header(header = cells, values = values)
+  out <- suppressMessages(plan_apply(p))
+  first <- if (inherits(out, "rtftable")) out else out[[1L]]
+  unname(vapply(first$col_header[[1L]], function(z) as.character(if (is.list(z)) z$label else z), ""))
+}
+
+test_that("FT-PL1242 [FR-PL1026]: two plain cells on one column of a header line: the later one stands, with {n} of a spanning cell on the line (#1237) and without", {
+  skip_if_not_installed("cards")
+  arms <- c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=84)")
+  # a blank label cell, then "Characteristic" (what t_summary by two variables writes)
+  expect_identical(hl_plan(c("", "Characteristic"), "{col1} (N={n})")[-1L], arms)
+  expect_identical(hl_plan(c("", "Characteristic"), "{col1} (N={n})")[1L], "Characteristic")
+  # the other way round: the later one is the blank
+  expect_identical(hl_plan(c("Characteristic", ""), "{col1} (N={n})")[1L], "")
+  # no {n}: the same rule as before #1237
+  expect_identical(hl_plan(c("", "Characteristic"), "{col1}")[1L], "Characteristic")
+  expect_identical(hl_plan(c("", "Characteristic"), "{col1}")[-1L], sub(" [(]N=.*", "", arms))
+  # one cell on the column, as before
+  expect_identical(hl_plan("Characteristic", "{col1} (N={n})")[1L], "Characteristic")
+})
+
+test_that("FT-PL1242-2 [FR-PL1026]: two cells on one column where one is styled keep the stop", {
+  skip_if_not_installed("cards")
+  expect_error(hl_plan(c("", "Characteristic"), "{col1} (N={n})", align = c(NA, "left")),
+               "overlaps")
 })

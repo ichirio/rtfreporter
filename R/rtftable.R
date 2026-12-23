@@ -989,10 +989,10 @@ rtftable <- function(
   # A multi-DF rtftable carries data_list / col_header_list; preview the first.
   if (!is.null(x$data_list)) {
     body <- x$data_list[[1L]]
-    hdr  <- (x$col_header_list %||% list())[[1L]] %||% x$col_header
+    hdr  <- (x$col_header_list %||% list())[[1L]] %||% x[["col_header"]]
   } else {
     body <- x$data
-    hdr  <- x$col_header
+    hdr  <- x[["col_header"]]
   }
   if (is.null(body) || ncol(body) == 0L) return(character(0))
 
@@ -1192,14 +1192,14 @@ rtftable <- function(
     nr   <- sum(vapply(x$data_list, nrow, integer(1L)))
     body <- x$data_list[[1L]]
     nc   <- if (is.null(body)) 0L else ncol(body)
-    hdr  <- (x$col_header_list %||% list())[[1L]] %||% x$col_header
+    hdr  <- (x$col_header_list %||% list())[[1L]] %||% x[["col_header"]]
     head_line <- sprintf("<rtftable> %d tables, %d body rows x %d columns",
                          ntab, nr, nc)
   } else {
     body <- x$data
     nr   <- if (is.null(body)) 0L else nrow(body)
     nc   <- if (is.null(body)) length(x$col_spec) else ncol(body)
-    hdr  <- x$col_header
+    hdr  <- x[["col_header"]]
     head_line <- sprintf("<rtftable> %d row%s x %d columns",
                          nr, if (nr == 1L) "" else "s", nc)
   }

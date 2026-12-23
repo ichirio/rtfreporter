@@ -153,8 +153,9 @@ A band line longer than its cell wraps: nothing is cut, but the band then
 takes more lines than the page's rows (\code{max_rows}) were counted for, and a
 full page may spill its last rows onto an extra, unnumbered page.  When
 a line may wrap and a page of its section is full, \code{\link[=generate_rtfreport]{generate_rtfreport()}}
-says so in a message, with the pages and by how much to lower \code{max_rows}
-(the widths are estimates; the pages are left as they are).
+says so in a message, with the pages (the widths are estimates, so look at
+the pages: if one has spilled, shorten the line or lower \code{max_rows}; the
+pages are left as they are).
 }
 \examples{
 hdr <- rtf_header(

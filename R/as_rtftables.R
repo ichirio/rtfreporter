@@ -1257,7 +1257,7 @@ as_rtftables.default <- function(x,
     # lets a user `...` argument beat anything in `kw`, so an explicit
     # `col_header` / `col_rel_width` still wins here too.
     if (!is.null(listing_meta)) {
-      kw$col_header <- listing_meta$col_header
+      kw$col_header <- listing_meta[["col_header"]]
       kw$col_spec   <- listing_meta$col_spec
       if (is.null(user_args$col_rel_width) &&
           is.null(user_args$column_widths_twips)) {
@@ -1271,7 +1271,7 @@ as_rtftables.default <- function(x,
     # names (e.g. "cohort1____trt1" or tfrmt
     # "cohort1___tlang_delim___trt1").  An explicit user `col_header`
     # (via ...) always wins, so skip then.
-    if (is.null(kw$col_header) && is.null(user_args$col_header)) {
+    if (is.null(kw[["col_header"]]) && is.null(user_args[["col_header"]])) {
       disp     <- .df_display_names(body, read_meta)
       # a stub folded by plan_stub(before = TRUE, heading = ): its heading,
       # a blank one too, over its name
@@ -1386,7 +1386,7 @@ as_rtftables.default <- function(x,
     if (isTRUE(auto_width) &&
         is.null(user_args$column_widths_twips) &&
         is.null(user_args$col_rel_width)) {
-      flat_hdr <- .flatten_col_header_labels(kw$col_header, ncol(body))
+      flat_hdr <- .flatten_col_header_labels(kw[["col_header"]], ncol(body))
       # The budget is the table's total width, resolved the way rtftable()
       # resolves it: absolute first, then a percentage of the writable width
       # (#382).  Reading only `table_width_twips` here made
@@ -1598,8 +1598,8 @@ as_rtftables.default <- function(x,
   # is instead applied AFTER the table is built, against the FINAL printed
   # columns (via set_col_header()), so its positions and names refer to what is
   # actually shown -- no intermediate/pre-drop coordinates.
-  if (is.null(user_args$col_header) && !is.null(kw$col_header)) {
-    call_args$col_header <- kw$col_header
+  if (is.null(user_args[["col_header"]]) && !is.null(kw[["col_header"]])) {
+    call_args$col_header <- kw[["col_header"]]
   }
 
   # col_spec: deep merge (user fields win per column)
@@ -1648,8 +1648,8 @@ as_rtftables.default <- function(x,
   # Apply a USER `col_header` against the final table (final-column coordinates,
   # name-aware).  Deferred to here so `drop_cols` / `stub_vars` do not shift the
   # positions the author wrote.
-  if (!is.null(user_args$col_header)) {
-    tbl <- set_col_header(tbl, user_args$col_header)
+  if (!is.null(user_args[["col_header"]])) {
+    tbl <- set_col_header(tbl, user_args[["col_header"]])
   }
   tbl
 }

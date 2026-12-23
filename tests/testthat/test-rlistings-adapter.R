@@ -158,3 +158,28 @@ test_that("a listing inside a list input is handled", {
   expect_length(pages, 2L)
   for (p in pages) expect_s3_class(p, "rtftable")
 })
+
+
+# -- a listing of no row -------------------------------------------------------
+
+test_that("FT-IX1232-1 [FR-IX421]: (#1232) an rlistings listing of no row is a page of its header and no row, with its titles; a listing with rows has the same header", {
+  skip_if_not_installed("rlistings")
+  skip_if_not_installed("formatters")
+  d <- data.frame(USUBJID = c("DMY-001", "DMY-002"), SEQ = 1:2, TERM = c("a", "b"),
+                  stringsAsFactors = FALSE)
+  mk <- function(x) {
+    rlistings::as_listing(x, key_cols = "USUBJID", disp_cols = c("SEQ", "TERM"),
+                          main_title = "Listing 1", main_footer = "Source: DMY")
+  }
+  full <- as_rtftables(mk(d))
+  for (args in list(list(), list(max_rows = 5L))) {
+    pg <- do.call(as_rtftables, c(list(mk(d[0L, ])), args))
+    expect_length(pg, 1L)
+    expect_identical(nrow(pg[[1L]]$data), 0L)
+    expect_identical(names(pg[[1L]]$data), names(full[[1L]]$data))
+    expect_identical(pg[[1L]]$col_header, full[[1L]]$col_header)
+    expect_identical(attr(pg[[1L]], "rtf_titles"), attr(full[[1L]], "rtf_titles"))
+    expect_identical(attr(pg[[1L]], "rtf_footnotes"), attr(full[[1L]], "rtf_footnotes"))
+  }
+  expect_match(unlist(attr(as_rtftables(mk(d[0L, ]))[[1L]], "rtf_titles")), "Listing 1")
+})

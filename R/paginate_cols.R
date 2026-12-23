@@ -268,7 +268,7 @@
 # (allow_span_break = FALSE).
 .check_span_breaks <- function(tbl, boundaries) {
   if (length(boundaries) == 0L) return(invisible(NULL))
-  rows <- c(list(tbl$spanning_header), tbl$col_header %||% list())
+  rows <- c(list(tbl$spanning_header), tbl[["col_header"]] %||% list())
   for (row in rows) {
     if (!is.list(row) || length(row) == 0L) next
     for (cell in row) {
@@ -355,8 +355,8 @@
   if (!is.null(tbl$data_list)) tbl$data_list <- lapply(tbl$data_list, sub_df)
 
   # -- header block (shares the drop_cols re-indexers; spans are clipped) --
-  if (!is.null(tbl$col_header)) {
-    tbl$col_header <- .reindex_col_header(tbl$col_header, keep, n0)
+  if (!is.null(tbl[["col_header"]])) {
+    tbl$col_header <- .reindex_col_header(tbl[["col_header"]], keep, n0)
   }
   if (!is.null(tbl$col_header_list)) {
     tbl$col_header_list <- lapply(tbl$col_header_list, function(ch) {
@@ -429,7 +429,7 @@
   tbl$col_header <- .reindex_col_header(col_header, keep, ncol(ref))
   if (!is.null(tbl$col_header_list)) {
     tbl$col_header_list <- lapply(seq_along(tbl$col_header_list),
-                                  function(i) tbl$col_header)
+                                  function(i) tbl[["col_header"]])
   }
   tbl
 }

@@ -45,12 +45,12 @@
   stub_header <- spec$heading %||% names(body2)[1L]
 
   # ---- reindex column-indexed metadata: keep the non-vars cols, prepend stub
-  if (!is.null(kw$col_header)) {
-    ch <- .reindex_col_header(kw$col_header, keep, n0)
+  if (!is.null(kw[["col_header"]])) {
+    ch <- .reindex_col_header(kw[["col_header"]], keep, n0)
     kw$col_header <- .prepend_stub_header(ch, stub_header, length(keep))
   }
   # no header of the names' own: a heading is still the stub's cell
-  if (is.null(kw$col_header) && !is.null(spec$heading)) {
+  if (is.null(kw[["col_header"]]) && !is.null(spec$heading)) {
     kw$col_header <- c(stub_header, names(body2)[-1L])
   }
   if (!is.null(kw$col_spec)) {

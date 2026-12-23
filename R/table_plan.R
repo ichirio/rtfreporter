@@ -943,9 +943,18 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
   rows <- lapply(lines, function(ln) {
     u <- Filter(function(x) identical(x$line, ln), units)
     u <- u[order(vapply(u, function(x) x$pos[1L], 1L))]
-    plain <- all(vapply(u, function(x) x$pos[1L] == x$pos[2L] &&
-      is.null(x$n_depth) && is.null(x$align) && is.null(x$bold) && is.null(x$top) &&
+    # a line of plain cells (each over one column, no align / bold / border;
+    # the N of a cell that spans a key does not make it styled) says one thing
+    # a column: of two cells on the same column the later one stands (#1237
+    # had the n_depth stop such a line with "overlaps the previous cell")
+    plain_cells <- all(vapply(u, function(x) x$pos[1L] == x$pos[2L] &&
+      is.null(x$align) && is.null(x$bold) && is.null(x$top) &&
       is.null(x$bottom), NA))
+    if (plain_cells) {
+      at <- vapply(u, function(x) x$pos[1L], 1L)
+      u <- u[!duplicated(at, fromLast = TRUE)]
+    }
+    plain <- plain_cells && all(vapply(u, function(x) is.null(x$n_depth), NA))
     if (plain) {
       r <- rep("", n)
       for (x in u) r[x$pos[1L]] <- x$text
@@ -2879,14 +2888,21 @@ plan_total <- function(.plan, label = NULL, position = NULL, direction = NULL,
 #'   meets the conditions; `FALSE`: only when **every** column's does.
 #' @param parents What a parent row (a SOC, its PT key empty) does:
 #'   \describe{
-#'     \item{`"keep"`}{(default) it stays exactly when one of its children
-#'       does, so no SOC is left without its PTs and none is kept for its
-#'       own count.}
+#'     \item{`"keep"`}{(default) a parent row is kept when one of its
+#'       children is, so no SOC is left without its PTs; except when `by`
+#'       names the parent's own level: then its own count decides for the
+#'       group.}
 #'     \item{`"drop"`}{it is judged by its own counts, as any row.}
 #'   }
 #'   An overall row (`normalize_ard(overall = )`, "Any TEAE") always stays.
 #' @param by A row key whose rows are judged together (with the keys
-#'   outside it), by its name.  `NULL` (default): each row on its own.
+#'   outside it), by its name: the group stays when **any** of its rows
+#'   passes (each row judged as with `any`), and goes when none does; a
+#'   group led by its own row (`by = "SOC"`: the SOC row, its PT key
+#'   empty) is judged by that row when the row answers.  A
+#'   statistic a row lacks is read from the one row of the group that has
+#'   it, in the same column, so a parameter's n / mean / sd as rows stay or
+#'   go together.  `NULL` (default): each row on its own.
 #'
 #' @return The plan, with one more layer.
 #' @family plan verbs
@@ -4866,7 +4882,7 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     as.character(data$variable) %in% "..ard_hierarchical_overall.."
   ov <- is_ov & as.character(data$stat_name) %in% "n"
   zero <- any(ov) && all(suppressWarnings(as.numeric(unlist(data$stat[ov]))) %in% 0)
-  lcol <- intersect(c(names(s_args$label %||% character()), "label", ".label"), names(tbl))[1L]
+  lcol <- intersect(c(names(s_args[["label"]] %||% character()), "label", ".label"), names(tbl))[1L]
   if (is.na(lcol)) lcol <- names(tbl)[1L]
   # no row but the overall row (plan_filter() keeps it)
   ov_labels <- unique(as.character(data$.label[is_ov]))
@@ -5030,7 +5046,7 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     if (is.character(own) && v %in% names(own)) return(own[[v]])
     v
   }
-  lcol <- intersect(c(names(s_args$label %||% character()), "label", ".label"), names(tbl))[1L]
+  lcol <- intersect(c(names(s_args[["label"]] %||% character()), "label", ".label"), names(tbl))[1L]
   if (is.na(lcol)) {
     .ard_stop("plan_nest(): the table has no row label column to match the level in.")
   }
@@ -5972,7 +5988,7 @@ plan_paginate_cols <- function(.plan, at = NULL, cut_by = NULL,
 # paginate_cols()'s arguments: the plan's words are its own (#594).
 .plan_colpages_args <- function(cp) {
   out <- list(at = cp$at, cut_by = cp$cut_by, keep = cp$keep,
-              col_header = cp$col_header, allow_span_break = cp$allow_span_break,
+              col_header = cp[["col_header"]], allow_span_break = cp$allow_span_break,
               fit = cp$fit, order = cp$order)
   out[!vapply(out, is.null, logical(1L))]
 }

@@ -137,7 +137,7 @@ default_col_widths <- function(data, row_title = NULL, col_header = NULL, width_
 .default_table_weights <- function(tbl) {
   ref <- if (!is.null(tbl$data_list)) tbl$data_list[[1L]] else tbl$data
   if (!is.data.frame(ref) || !ncol(ref)) return(NULL)
-  hdr <- tbl$col_header
+  hdr <- tbl[["col_header"]]
   if (is.list(hdr) && !is.null(hdr$labels)) hdr <- hdr$labels
   if (!is.character(hdr) && !is.list(hdr)) hdr <- NULL
   tryCatch(.default_col_weights(ref, tbl$row_title, hdr, width = 120),

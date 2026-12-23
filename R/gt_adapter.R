@@ -1011,7 +1011,7 @@
                                         spanner_styles = sty$spanner,
                                         spanner_marks = fmarks$spanner)
     if (length(span_rows)) {
-      bottom <- out$col_header %||% names(df)
+      bottom <- out[["col_header"]] %||% names(df)
       out$col_header <- c(span_rows, list(bottom))
     }
   }
@@ -1055,14 +1055,14 @@
       if (isTRUE(tx$underline))  lab_underline[j]  <- TRUE
     }
     if ((any(!vapply(lab_borders, is.null, logical(1L))) ||
-         any(lab_underline)) && !is.null(out$col_header)) {
+         any(lab_underline)) && !is.null(out[["col_header"]])) {
       spec_of <- function(j) {
         cs  <- out$col_spec %||% list()
         hit <- which(vapply(cs, function(e) identical(e$col, j), logical(1L)))
         if (length(hit)) cs[[hit[1L]]] else list()
       }
-      bottom <- if (is.character(out$col_header)) out$col_header
-                else out$col_header[[length(out$col_header)]]
+      bottom <- if (is.character(out[["col_header"]])) out[["col_header"]]
+                else out[["col_header"]][[length(out[["col_header"]])]]
       promoted <- lapply(seq_len(ncol_t), function(j) {
         e <- spec_of(j)
         # align stays NULL: the renderer resolves it from the column's
@@ -1075,10 +1075,10 @@
              border    = lab_borders[[j]],
              promoted  = TRUE)
       })
-      if (is.character(out$col_header)) {
+      if (is.character(out[["col_header"]])) {
         out$col_header <- list(promoted)
       } else {
-        out$col_header[[length(out$col_header)]] <- promoted
+        out[["col_header"]][[length(out[["col_header"]])]] <- promoted
       }
     }
 
