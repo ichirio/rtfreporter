@@ -3935,7 +3935,11 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
                              "  Row keys: %s"), s, sc$key,
                       paste(sQuote(outs), collapse = ", ")))
   }
-  g <- as.character(base[[sc$key]])
+  # the group is the path of keys down to this one: a term under two parents
+  # (a HLT under two SOCs, a SOC on two pages) is two groups
+  g <- do.call(paste, c(lapply(outs[seq_len(p)], function(k) as.character(base[[k]])),
+                        list(sep = "\r")))
+  g[is.na(base[[sc$key]])] <- NA_character_
   # the group's own row: its shallowest, or the one whose later keys are empty
   later <- outs[-seq_len(p)]
   empty <- if (length(later)) Reduce(`&`, lapply(later, function(k) {

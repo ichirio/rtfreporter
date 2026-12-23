@@ -4860,5 +4860,7 @@
 "FT-PL1147-2","FR-PL1004","part","expect_identical(site_lines(site_msg(plan_apply(p1))), ""plan_style(border = \""nope\"")"") | the same for rtfreporter::plan_style(p0, ...)","yes"
 "FT-PL1147-3","FR-PL1004","part","expect_identical(ln, c(""plan_style(border = \""nope\"") (2 times)"", ...)) | expect_match(ln2, "" (2 times)"", fixed = TRUE)","yes"
 "FT-PL2058","FR-PL1005","asserts","expect_identical(vapply(top, `[[`, """", ""label""), c("""", ""Placebo"", ""Total"", ...)) | expect_identical(unlist(ch[[2L]]), c("""", rep(c(""F"", ""M""), 4L)))","yes"
+"FT-PL1240","FR-PL1025","asserts","three levels: SOC A (HLT H 2, K 4), SOC B (HLT H 9, K 5) sorted -n@group2: expect_identical(r$label, c(""A"", ""K"", ""p2"", ""H"", ""p1"", ""B"", ""H"", ""p3"", ""K"", ""p4""))","yes"
+"FT-PL1240-2","FR-PL1025","asserts","a page for each sex, SOC X 1 / Y 5 in F and X 7 / Y 2 in M: expect_identical(r$label, c(""F"", ""Y"", ""y1"", ""X"", ""x1"", ""M"", ""X"", ""x1"", ""Y"", ""y1""))","yes"
 "FT-PL1242","FR-PL1026","asserts","a blank cell then ""Characteristic"" on row_label with a ""{col1} (N={n})"" spanning cell over single columns: expect_identical(h[1L], ""Characteristic"") and the arms ""Placebo (N=86)""...; the other way round: """"; without {n} the same","yes"
 "FT-PL1242-2","FR-PL1026","asserts","the same line with align on one of the two cells: expect_error(..., ""overlaps"")","yes"
