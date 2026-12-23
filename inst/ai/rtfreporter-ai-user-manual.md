@@ -1,6 +1,6 @@
 # rtfreporter — AI user manual
 
-**This manual documents rtfreporter 0.9.0.**
+**This manual documents rtfreporter 0.9.0.9000.**
 Check it matches what you have — `packageVersion("rtfreporter")`. If they
 differ, trust the package, not this file, and fetch the matching copy with
 `rtfreporter_ai_manual()` (the installed package's own copy).
