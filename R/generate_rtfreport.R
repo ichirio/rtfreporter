@@ -1708,7 +1708,7 @@
 
   # -- Single-DF mode ---------------------------------------------------------
   df          <- tbl$data
-  col_headers <- tbl$col_header %||% list(names(df))
+  col_headers <- tbl[["col_header"]] %||% list(names(df))
 
   .render_rtftable_section(
     df          = df,
@@ -1857,8 +1857,8 @@
   # rtftable(table_width_twips = 0) is.
   width       <- if (!is.null(hf$width_twips) && hf$width_twips > 0L) {
     as.integer(hf$width_twips)
-  } else if (!is.null(hf$width)) {
-    .resolve_block_width(hf$width, writable_width_twips, writable_width_twips,
+  } else if (!is.null(hf[["width"]])) {
+    .resolve_block_width(hf[["width"]], writable_width_twips, writable_width_twips,
                          default = "page")
   } else {
     writable_width_twips
@@ -2073,7 +2073,7 @@
         .collect_border_colors(s$border)), use.names = FALSE))
     }
     # Header-cell borders (col_cell(border = ) / adapter-read styles).
-    out <- c(out, .header_border_colors(tbl$col_header))
+    out <- c(out, .header_border_colors(tbl[["col_header"]]))
     if (!is.null(tbl$col_header_list)) {
       out <- c(out, unlist(lapply(tbl$col_header_list, .header_border_colors),
                            use.names = FALSE))
@@ -2226,7 +2226,7 @@
       rec <- list(
         text      = r$text %||% "",
         align     = r$align %||% def_align,
-        bold      = if (is.null(r$bold)) def_bold else isTRUE(r$bold),
+        bold      = if (is.null(r[["bold"]])) def_bold else isTRUE(r[["bold"]]),
         italic    = isTRUE(r$italic),
         underline = isTRUE(r$underline),
         color     = .check_hf_color(r$color, "color"),

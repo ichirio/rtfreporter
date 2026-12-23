@@ -30,11 +30,11 @@ test_that("set_col_header() places a spanning cell + labels by column name", {
     list(col_cell("row_label", ""), col_cell(c("g1", "g2"), "Treatment")),
     c(row_label = "Category", g1 = "Low", g2 = "High", Total = "Total")
   )
-  span <- tbl$col_header[[1L]]
+  span <- tbl[["col_header"]][[1L]]
   expect_identical(span[[2L]]$from, 2L)   # g1
   expect_identical(span[[2L]]$to,   3L)   # g2
   expect_identical(span[[2L]]$label, "Treatment")
-  expect_identical(tbl$col_header[[2L]], c("Category", "Low", "High", "Total"))
+  expect_identical(tbl[["col_header"]][[2L]], c("Category", "Low", "High", "Total"))
 })
 
 test_that("set_col_header() accepts final positions and a prebuilt rtf_col_header", {
@@ -42,9 +42,9 @@ test_that("set_col_header() accepts final positions and a prebuilt rtf_col_heade
   hdr <- rtf_col_header(list(col_cell(1L, ""), col_cell(c(2L, 4L), "Group")),
                         c("Item", "N", "Mean", "SD"))
   tbl <- set_col_header(tbl, hdr)
-  expect_length(tbl$col_header, 2L)
-  expect_identical(tbl$col_header[[1L]][[2L]]$from, 2L)
-  expect_identical(tbl$col_header[[1L]][[2L]]$to,   4L)
+  expect_length(tbl[["col_header"]], 2L)
+  expect_identical(tbl[["col_header"]][[1L]][[2L]]$from, 2L)
+  expect_identical(tbl[["col_header"]][[1L]][[2L]]$to,   4L)
 })
 
 test_that("set_col_header() errors on an unknown name and lists the columns", {
@@ -67,7 +67,7 @@ test_that("set_col_header(align =) sets per-column header alignment", {
 test_that("set_col_header() with no rows clears the header", {
   tbl <- rtftable(data.frame(A = 1, B = 2), col_header = c("X", "Y"))
   tbl <- set_col_header(tbl)
-  expect_null(tbl$col_header)
+  expect_null(tbl[["col_header"]])
 })
 
 # ── set_col_header() on a page list ────────────────────────────────────────
@@ -110,11 +110,11 @@ test_that("as_rtftables(col_header =) with stub + drop_cols uses final coords", 
   expect_identical(rtf_columns(tbl),
                    c("row_label", "Grade 0", "Grade 1", "Grade 2",
                      "Grade 3", "Grade 4", "Total"))
-  span <- tbl$col_header[[1L]]
+  span <- tbl[["col_header"]][[1L]]
   expect_identical(span[[1L]]$label, "Timepoint")
   expect_identical(c(span[[1L]]$from, span[[1L]]$to), c(1L, 1L))
   hoge <- Filter(function(c) identical(c$label, "HOGE"), span)[[1L]]
   expect_identical(c(hoge$from, hoge$to), c(2L, 7L))   # Grade 0 .. Total
-  expect_identical(tbl$col_header[[2L]],
+  expect_identical(tbl[["col_header"]][[2L]],
                    c("  Category", "G0", "G1", "G2", "G3", "G4", "Total"))
 })

@@ -2545,6 +2545,17 @@ test_that("plan_nest() puts a variable's rows under one level of another", {
   expect_identical(as.character(n2$label[3]), paste0(strrep(intToUtf8(160L), 2L), "Sub A"))
 })
 
+test_that("plan_nest() finds the label column when rows = \"variable\" and plan_labels(variable = ) are both given", {
+  skip_if_no_cards2()
+  p <- table_plan(nz(nest_ard()), cols = "TRT", rows = "variable") |>
+    plan_labels(variable = c(RACE = "Race, n (%)", RSUB = "Black sub")) |>
+    plan_cells(categorical = "{n} ({p:.1f%})", notes = FALSE)
+  nested <- plan_apply(p |> plan_nest(RSUB = c(RACE = "Black")), "table")
+  pad <- strrep(intToUtf8(160L), 4L)
+  expect_identical(as.character(nested$label),
+                   c("White", "Black", paste0(pad, c("Sub A", "Sub B", "Sub C")), "American Indian"))
+})
+
 test_that("plan_nest() says what is wrong", {
   skip_if_no_cards2()
   p <- table_plan(nz(nest_ard()), cols = "TRT", rows = c(group = "variable")) |>

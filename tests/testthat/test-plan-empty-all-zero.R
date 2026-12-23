@@ -76,3 +76,14 @@ test_that("FT-PL1206-2 [FR-PL1007]: when = \"all_zero\": no count statistic is n
   invisible(plan_apply(q, "table"))
   expect_false(plan_is_empty(q))
 })
+
+test_that("FT-PL1243 [FR-PL1007]: plan_empty()'s sentence goes in the label column, also when plan_labels(variable = ) names a column of the table", {
+  d <- .az_ard()
+  p <- table_plan(d, cols = "ARM", rows = "variable") |>
+    plan_cells(continuous = c(n = "{N}", Mean = "{mean}"), categorical = "{n}", notes = FALSE) |>
+    plan_labels(variable = c(AGE = "Age", DTHFL = "Death")) |>
+    plan_empty(text = "None.", when = "all_zero")
+  r <- plan_apply(p, "table")
+  expect_identical(r$label[nrow(r)], "None.")
+  expect_false("None." %in% r$variable)
+})

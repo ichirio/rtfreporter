@@ -207,7 +207,7 @@ rtf_header_source <- function(x,
   cn  <- names(ref)
   col_spec <- tbl$col_spec
 
-  rows <- tbl$col_header
+  rows <- tbl[["col_header"]]
   if (is.null(rows) && !is.null(tbl$col_header_list)) rows <- tbl$col_header_list[[1L]]
   # No explicit header: the table renders names(data) as one label row.
   if (is.null(rows) || length(rows) == 0L) rows <- list(as.character(cn))

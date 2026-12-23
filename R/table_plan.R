@@ -4875,7 +4875,7 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     as.character(data$variable) %in% "..ard_hierarchical_overall.."
   ov <- is_ov & as.character(data$stat_name) %in% "n"
   zero <- any(ov) && all(suppressWarnings(as.numeric(unlist(data$stat[ov]))) %in% 0)
-  lcol <- intersect(c(names(s_args$label %||% character()), "label", ".label"), names(tbl))[1L]
+  lcol <- intersect(c(names(s_args[["label"]] %||% character()), "label", ".label"), names(tbl))[1L]
   if (is.na(lcol)) lcol <- names(tbl)[1L]
   # no row but the overall row (plan_filter() keeps it)
   ov_labels <- unique(as.character(data$.label[is_ov]))
@@ -5039,7 +5039,7 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     if (is.character(own) && v %in% names(own)) return(own[[v]])
     v
   }
-  lcol <- intersect(c(names(s_args$label %||% character()), "label", ".label"), names(tbl))[1L]
+  lcol <- intersect(c(names(s_args[["label"]] %||% character()), "label", ".label"), names(tbl))[1L]
   if (is.na(lcol)) {
     .ard_stop("plan_nest(): the table has no row label column to match the level in.")
   }
@@ -5981,7 +5981,7 @@ plan_paginate_cols <- function(.plan, at = NULL, cut_by = NULL,
 # paginate_cols()'s arguments: the plan's words are its own (#594).
 .plan_colpages_args <- function(cp) {
   out <- list(at = cp$at, cut_by = cp$cut_by, keep = cp$keep,
-              col_header = cp$col_header, allow_span_break = cp$allow_span_break,
+              col_header = cp[["col_header"]], allow_span_break = cp$allow_span_break,
               fit = cp$fit, order = cp$order)
   out[!vapply(out, is.null, logical(1L))]
 }

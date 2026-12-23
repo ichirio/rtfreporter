@@ -514,7 +514,7 @@ test_that("FT-AS140 [FR-AS102 FR-AS103 FR-AS104 FR-AS107 FR-AS108 FR-AS109 FR-AS
     E("book_page", "a number", 1, bk)
   )
   .eb3_run(cases, function(args, obj) {
-    if (!"input_files" %in% names(args) && !is.data.frame(args$toc)) {
+    if (!"input_files" %in% names(args) && !is.data.frame(args[["toc"]])) {
       args <- c(list(input_files = f), args)
     }
     if (!"output_file" %in% names(args)) args$output_file <- tempfile(fileext = ".rtf")
