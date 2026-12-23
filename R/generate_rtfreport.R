@@ -2226,7 +2226,7 @@
       rec <- list(
         text      = r$text %||% "",
         align     = r$align %||% def_align,
-        bold      = if (is.null(r$bold)) def_bold else isTRUE(r$bold),
+        bold      = if (is.null(r[["bold"]])) def_bold else isTRUE(r[["bold"]]),
         italic    = isTRUE(r$italic),
         underline = isTRUE(r$underline),
         color     = .check_hf_color(r$color, "color"),

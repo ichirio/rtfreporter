@@ -175,7 +175,7 @@ test_that("FT-PL132 [FR-PL201]: plan_apply(stage = \"input\") is the frame going
   x <- plan_apply(p, "input")
   expect_identical(x$stat_name, d$STAT)
   expect_identical(x$stat, d$VAL)
-  expect_identical(x$row, d$PARAM)          # coalesced: PARAM is never missing
+  expect_identical(x[["row1"]], d$PARAM)          # coalesced: PARAM is never missing
   # plan_total(): the overall rows carry its label
   x2 <- plan_apply(vc_plan(vc_total()) |> plan_total(label = "All"), "input")
   expect_identical(x2$TRT[13:18], rep("All", 6L))
