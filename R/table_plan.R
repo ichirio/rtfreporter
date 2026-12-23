@@ -943,9 +943,18 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
   rows <- lapply(lines, function(ln) {
     u <- Filter(function(x) identical(x$line, ln), units)
     u <- u[order(vapply(u, function(x) x$pos[1L], 1L))]
-    plain <- all(vapply(u, function(x) x$pos[1L] == x$pos[2L] &&
-      is.null(x$n_depth) && is.null(x$align) && is.null(x$bold) && is.null(x$top) &&
+    # a line of plain cells (each over one column, no align / bold / border;
+    # the N of a cell that spans a key does not make it styled) says one thing
+    # a column: of two cells on the same column the later one stands (#1237
+    # had the n_depth stop such a line with "overlaps the previous cell")
+    plain_cells <- all(vapply(u, function(x) x$pos[1L] == x$pos[2L] &&
+      is.null(x$align) && is.null(x$bold) && is.null(x$top) &&
       is.null(x$bottom), NA))
+    if (plain_cells) {
+      at <- vapply(u, function(x) x$pos[1L], 1L)
+      u <- u[!duplicated(at, fromLast = TRUE)]
+    }
+    plain <- plain_cells && all(vapply(u, function(x) is.null(x$n_depth), NA))
     if (plain) {
       r <- rep("", n)
       for (x in u) r[x$pos[1L]] <- x$text

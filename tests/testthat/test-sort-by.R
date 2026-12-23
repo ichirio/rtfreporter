@@ -188,3 +188,51 @@ test_that("-n@group1 keeps each group's rows together when two groups tie (#760)
                       "-n[Drug A 20 mg]", "label") |> plan_apply("table")
   expect_identical(a$label, b$label)
 })
+
+# A group is the path of keys down to the sorted key (#1240)
+.sbp_long <- function(pts, keys) {
+  # pts: one row per leaf with the keys and `Drug`; parents get the sum of their leaves
+  lv <- length(keys)
+  parts <- list(pts)
+  for (k in seq_len(lv - 1L)) {
+    ks <- keys[seq_len(lv - k)]
+    a <- stats::aggregate(pts["Drug"], pts[ks], sum)
+    for (j in setdiff(keys, ks)) a[[j]] <- NA_character_
+    parts[[length(parts) + 1L]] <- a[names(pts)]
+  }
+  x <- do.call(rbind, parts)
+  x$.depth <- lv - Reduce(`+`, lapply(keys, function(k) is.na(x[[k]])))
+  x$.label <- vapply(seq_len(nrow(x)), function(i) as.character(x[[keys[x$.depth[i]]]][i]), "")
+  x$ARM <- "Drug"
+  x$stat <- x$Drug
+  x$Drug <- NULL
+  x$.kind <- "categorical"
+  x$stat_name <- "n"
+  x
+}
+
+test_that("FT-PL1240 [FR-PL1025]: -n@group2 reads a term's own count under its own parent: a HLT under two SOCs, three levels (#1240)", {
+  pts <- data.frame(SOC = c("A", "A", "B", "B"), HLT = c("H", "K", "H", "K"),
+                    PT = c("p1", "p2", "p3", "p4"), Drug = c(2, 4, 9, 5),
+                    stringsAsFactors = FALSE)
+  # counts by hand: SOC A 6 (HLT H 2, K 4), SOC B 14 (HLT H 9, K 5)
+  p <- table_plan(.sbp_long(pts, c("SOC", "HLT", "PT")), cols = "ARM",
+                  rows = c(group1 = "SOC", group2 = "HLT", group3 = "PT")) |>
+    plan_cells(categorical = "{n}")
+  r <- p |> plan_sort("group1", "-n@group2[Drug]", "group2", ".depth", "-n[Drug]", "label") |>
+    plan_apply("table")
+  expect_identical(r$label, c("A", "K", "p2", "H", "p1", "B", "H", "p3", "K", "p4"))
+})
+
+test_that("FT-PL1240-2 [FR-PL1025]: -n@group2 on a table with a page for each subgroup: a SOC on two pages is sorted by its own count on each (#1240)", {
+  pts <- data.frame(SEX = c("F", "F", "M", "M"), SOC = c("X", "Y", "X", "Y"),
+                    PT = c("x1", "y1", "x1", "y1"), Drug = c(1, 5, 7, 2),
+                    stringsAsFactors = FALSE)
+  # F: X 1, Y 5 -> Y, X.  M: X 7, Y 2 -> X, Y
+  p <- table_plan(.sbp_long(pts, c("SEX", "SOC", "PT")), cols = "ARM",
+                  rows = c(group1 = "SEX", group2 = "SOC", group3 = "PT")) |>
+    plan_cells(categorical = "{n}")
+  r <- p |> plan_sort("group1", "-n@group2[Drug]", "group2", ".depth", "-n[Drug]", "label") |>
+    plan_apply("table")
+  expect_identical(r$label, c("F", "Y", "y1", "X", "x1", "M", "X", "x1", "Y", "y1"))
+})
