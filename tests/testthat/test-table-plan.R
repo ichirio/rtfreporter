@@ -4252,7 +4252,7 @@ hl_plan <- function(label_text, arm_text, values = c("Placebo" = 86, "Xanomeline
   ard <- cards::ard_stack(adsl, .by = c(TRT, SEX),
     cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))
   d <- suppressMessages(normalize_ard(ard))
-  d <- d[!(d$TRT == "Xanomeline Low Dose" & d$SEX == "M"), ]   # that arm has one column
+  d <- d[d$SEX == "F", ]   # one column an arm: a spanning cell over a single column
   cells <- data.frame(
     line = c(rep(1, length(label_text) + 1L), 2, 2), cols = c(rep("row_label", length(label_text)), ".values", "row_label", ".values"),
     span = c(rep(NA, length(label_text)), "TRT", NA, "each"),
