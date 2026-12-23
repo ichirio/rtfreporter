@@ -54,8 +54,8 @@
   if (!is.null(cha) && length(cha) == n0) call_args$col_header_align <- cha[keep]
 
   # col_header (flat leaf row(s) and spanning / pos cells)
-  if (!is.null(call_args$col_header)) {
-    call_args$col_header <- .reindex_col_header(call_args$col_header, keep, n0)
+  if (!is.null(call_args[["col_header"]])) {
+    call_args$col_header <- .reindex_col_header(call_args[["col_header"]], keep, n0)
   }
 
   # col_spec: drop entries on a removed column, remap integer `col` to the new

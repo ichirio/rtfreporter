@@ -5972,7 +5972,7 @@ plan_paginate_cols <- function(.plan, at = NULL, cut_by = NULL,
 # paginate_cols()'s arguments: the plan's words are its own (#594).
 .plan_colpages_args <- function(cp) {
   out <- list(at = cp$at, cut_by = cp$cut_by, keep = cp$keep,
-              col_header = cp$col_header, allow_span_break = cp$allow_span_break,
+              col_header = cp[["col_header"]], allow_span_break = cp$allow_span_break,
               fit = cp$fit, order = cp$order)
   out[!vapply(out, is.null, logical(1L))]
 }

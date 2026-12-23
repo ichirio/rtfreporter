@@ -282,7 +282,7 @@
     if (is.null(hdr) || is.character(hdr)) return(hdr)
     lapply(hdr, function(r) if (is.character(r)) r else lapply(r, sync_cell))
   }
-  x$col_header <- sync_hdr(x$col_header)
+  x$col_header <- sync_hdr(x[["col_header"]])
   if (!is.null(x$col_header_list)) {
     x$col_header_list <- lapply(x$col_header_list, sync_hdr)
   }
@@ -444,14 +444,14 @@ style_header.rtftable <- function(x, row = NULL, cols = NULL, label = NULL,
                                   border = NULL, align = NULL, bold = NULL,
                                   italic = NULL, underline = NULL, ...) {
   .check_own_dots(list(...), style_header.rtftable, "style_header")
-  if (is.null(x$col_header) && !is.null(x$data_list)) {
+  if (is.null(x[["col_header"]]) && !is.null(x$data_list)) {
     # Several data frames: each one's header (its column names when it has
     # none), the first one's the table's, as set_col_header() leaves it (#1195)
     x$col_header_list <- Map(function(h, df) h %||% list(names(df)),
                              x$col_header_list, x$data_list)
     x$col_header <- x$col_header_list[[1L]]
   }
-  if (is.null(x$col_header) || length(x$col_header) == 0L) {
+  if (is.null(x[["col_header"]]) || length(x[["col_header"]]) == 0L) {
     # No header of its own: the one the writer prints, the columns' names
     # (generate_rtfreport()'s `tbl$col_header %||% list(names(df))`), made
     # the table's so it can be styled (#749)
@@ -466,7 +466,7 @@ style_header.rtftable <- function(x, row = NULL, cols = NULL, label = NULL,
   if (!is.null(italic))    italic    <- .style_check_flag(italic, "italic", "style_header")
   if (!is.null(underline)) underline <- .style_check_flag(underline, "underline", "style_header")
 
-  hdrs <- x$col_header
+  hdrs <- x[["col_header"]]
   idx  <- if (is.null(row)) seq_along(hdrs) else as.integer(row)
   if (anyNA(idx) || any(idx < 1L) || any(idx > length(hdrs))) {
     stop(sprintf("`style_header(row = )` must be in 1..%d (the header rows, top first).",
@@ -513,7 +513,7 @@ style_header.rtftable <- function(x, row = NULL, cols = NULL, label = NULL,
   # comparison is made before x$col_header is replaced.
   if (!is.null(x$col_header_list)) {
     x$col_header_list <- lapply(x$col_header_list, function(h) {
-      if (identical(h, x$col_header)) hdrs else h
+      if (identical(h, x[["col_header"]])) hdrs else h
     })
     x$col_header_list[[1L]] <- hdrs
   }
@@ -772,7 +772,7 @@ add_header_row.rtftable <- function(x, row, .position = c("top", "bottom"),
     hdr <- hdr %||% list(names(df))
     if (.position == "top") c(list(new_row), hdr) else c(hdr, list(new_row))
   }
-  x$col_header <- insert(x$col_header, ref)
+  x$col_header <- insert(x[["col_header"]], ref)
   if (!is.null(x$col_header_list)) {
     x$col_header_list <- Map(insert, x$col_header_list, x$data_list)
   }
@@ -935,7 +935,7 @@ set_col_header.rtftable <- function(x, ..., values = NULL, by = NULL,
 
   # A named patch on a labels row promoted to cells renames those cells.
   promoted <- if (is.null(x$data_list)) {
-    .patch_promoted_labels(header, x$col_header, cn)
+    .patch_promoted_labels(header, x[["col_header"]], cn)
   }
   if (!is.null(promoted)) {
     x$col_header <- promoted

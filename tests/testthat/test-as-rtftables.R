@@ -160,3 +160,11 @@ test_that("as_rtftables(auto_width=TRUE) caps an over-wide table at the default 
   q <- as_rtftables(narrow, auto_width = TRUE)[[1L]]
   expect_lt(sum(q$column_widths_twips), 13680L)   # natural, not stretched
 })
+
+test_that("as_rtftables(col_header_align = ) keeps the column names as the header", {
+  df <- data.frame(a = c("x", "y"), b = c(1.5, 2.5), stringsAsFactors = FALSE)
+  t1 <- as_rtftables(df, col_header_align = "center")[[1L]]
+  shown <- capture.output(print(t1))
+  expect_match(shown[2L], "a +b")
+  expect_false(any(grepl("center", shown[1:4])))
+})
