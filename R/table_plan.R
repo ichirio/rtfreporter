@@ -2888,14 +2888,21 @@ plan_total <- function(.plan, label = NULL, position = NULL, direction = NULL,
 #'   meets the conditions; `FALSE`: only when **every** column's does.
 #' @param parents What a parent row (a SOC, its PT key empty) does:
 #'   \describe{
-#'     \item{`"keep"`}{(default) it stays exactly when one of its children
-#'       does, so no SOC is left without its PTs and none is kept for its
-#'       own count.}
+#'     \item{`"keep"`}{(default) a parent row is kept when one of its
+#'       children is, so no SOC is left without its PTs; except when `by`
+#'       names the parent's own level: then its own count decides for the
+#'       group.}
 #'     \item{`"drop"`}{it is judged by its own counts, as any row.}
 #'   }
 #'   An overall row (`normalize_ard(overall = )`, "Any TEAE") always stays.
 #' @param by A row key whose rows are judged together (with the keys
-#'   outside it), by its name.  `NULL` (default): each row on its own.
+#'   outside it), by its name: the group stays when **any** of its rows
+#'   passes (each row judged as with `any`), and goes when none does; a
+#'   group led by its own row (`by = "SOC"`: the SOC row, its PT key
+#'   empty) is judged by that row when the row answers.  A
+#'   statistic a row lacks is read from the one row of the group that has
+#'   it, in the same column, so a parameter's n / mean / sd as rows stay or
+#'   go together.  `NULL` (default): each row on its own.
 #'
 #' @return The plan, with one more layer.
 #' @family plan verbs
