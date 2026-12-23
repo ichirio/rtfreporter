@@ -4298,3 +4298,25 @@ test_that("FT-PL1242-2 [FR-PL1026]: two cells on one column where one is styled 
   expect_error(hl_plan(c("", "Characteristic"), "{col1} (N={n})", align = c(NA, "left")),
                "overlaps")
 })
+
+test_that("FT-PL1251 [FR-PL1027]: a header cell with a text over columns that are not next to each other stops and names them; adjacent columns and a blank cell go on", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL[cards::ADSL$ARM != "Xanomeline Low Dose", ]
+  adsl$TRT <- as.character(adsl$ARM)
+  d <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  d <- d[!is.na(d$SEX), ]
+  run <- function(cols, text, span = NA) {
+    cells <- data.frame(line = c(1, 1), cols = c("row_label", cols), span = c(NA, span), text = c("", text))
+    table_plan(d, cols = c("TRT", "SEX"), rows = c(group = "variable")) |> plan_cells("{n}") |>
+      plan_stub(name = "row_label", before = TRUE) |> plan_col_header(header = cells) |> plan_apply()
+  }
+  # Placebo's M column lies between the two F columns
+  expect_error(suppressMessages(run("SEX = F", "Female")), "not next to each other.*Placebo____M")
+  expect_error(suppressMessages(run("SEX = F", "Female")), "span = \"SEX\"")
+  # one cell for each value under each outer value: the way the message says
+  r <- suppressMessages(run("SEX = F", "Female", span = "SEX"))
+  expect_identical(r[[1L]]$col_header[[1L]], c("", "Female", "", "Female", ""))
+  # a blank cell over such columns, as before
+  expect_no_error(suppressMessages(run("SEX = F", "")))
+})
