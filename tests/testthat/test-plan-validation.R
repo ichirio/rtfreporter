@@ -170,6 +170,29 @@ test_that("FT-PL059 [FR-PL146]: plan_filter(by = KEY) judges the rows sharing KE
   expect_identical(together$B[together$row == "Mean (SD)"], "33.11 (5.30)")
 })
 
+test_that("FT-PL6811 [FR-PL1020]: plan_filter(by = KEY) keeps a group any of whose rows passes", {
+  # every row has its own n: P1 passes on its second row only, P2 on none
+  d <- data.frame(
+    TRT       = rep(c("A", "B"), each = 4),
+    PARAM     = rep(c("P1", "P1", "P2", "P2"), 2),
+    VISIT     = rep(c("W1", "W2"), 4),
+    stat_name = "n",
+    stat      = c(0, 2, 0, 0, 0, 1, 0, 0),
+    stringsAsFactors = FALSE
+  )
+  out <- val_table(val_count_plan(d) |> plan_filter(n > 0, by = "PARAM"))
+  expect_identical(val_rows(out), c("P1 W1", "P1 W2"))
+  # a group led by its own row (VISIT empty) is judged by that row
+  h <- rbind(d, data.frame(TRT = c("A", "B"), PARAM = "P2", VISIT = NA,
+                           stat_name = "n", stat = 1))
+  h <- h[order(h$PARAM, !is.na(h$VISIT)), ]
+  h$.label <- ifelse(is.na(h$VISIT), h$PARAM, h$VISIT)
+  hp <- table_plan(h, cols = "TRT", rows = c(param = "PARAM", visit = "VISIT")) |>
+    plan_cells("{n:.0f}", notes = FALSE)
+  out <- val_table(hp |> plan_filter(n == 0, by = "PARAM"))
+  expect_identical(unique(out$param), "P1")
+})
+
 test_that("FT-PL060 [FR-PL151]: plan_filter(parents = \"x\") stops", {
   expect_error(plan_filter(val_count_plan(), n > 1, parents = "x"),
                "'arg' should be one of \"keep\", \"drop\"", fixed = TRUE)

@@ -18,7 +18,8 @@ generate_rtfreport(
 \code{rtfreport} object.}
 
 \item{file_path}{Output RTF file path.  \code{NULL} (default): the document's
-own, \code{rtf_document(file = )}; one given here wins.}
+own, \code{rtf_document(file = )}; one given here wins.  With neither, no file
+is written and the RTF text is returned.}
 
 \item{overwrite}{Logical; whether to write over an existing file.  \code{TRUE}
 (the default): a report program is run again and again,
@@ -39,7 +40,11 @@ said and none is found.}
 functions use); documented, still working, not warned.}
 }
 \value{
-Invisibly returns \code{file_path}.
+Invisibly returns \code{file_path} when a file is written.  With no file
+(no \code{file_path} and no \code{rtf_document(file = )}), the RTF text, one string
+with a newline after each line (the file's bytes, as \code{writeLines()} writes
+them on Linux and macOS), returned visibly, as \code{write.csv()} prints its text
+when it has no file.
 }
 \description{
 Renders an \code{rtf_document} (from the pipe API) or internal \code{rtfreport}

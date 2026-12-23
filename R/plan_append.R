@@ -294,6 +294,18 @@ plan_append <- function(.plan, part, name = NULL, absent = c("error", "skip")) {
   # the value columns: the column key's order when the parent says it,
   # else as first seen, part by part
   vcols <- unique(unlist(lapply(parts, `[[`, "vcols"), use.names = FALSE))
+  # The first plan came out as its sentence alone (plan_empty()) but a later
+  # part has rows: the whole is not empty.  The sentence goes, and the page
+  # groups are those of the parts that have rows (none to find in the first
+  # plan's one row, which has no value of the page key).  The first plan's
+  # columns stay.
+  if (length(parts) > 1L && isTRUE(parent$cache$empty) &&
+      isTRUE(parent$cache$empty_alone) &&
+      any(vapply(parts[-1L], function(q) nrow(q$tbl) > 0L, logical(1L)))) {
+    parts <- parts[-1L]
+    parent$cache$empty <- FALSE
+    parent$cache$empty_alone <- FALSE
+  }
   key <- .plan_cols_key(parent)
   lv <- .plan_merge(.plan_of(parent, "levels"), deep = "levels")$levels
   if (length(key) == 1L && !is.null(lv[[key]])) {

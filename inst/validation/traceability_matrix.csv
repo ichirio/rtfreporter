@@ -158,7 +158,7 @@
 "test-api-surface.R","a character vector of titles or footnotes is one block for every page (#594)","FT-DC001","FR-DC188 FR-DC199 FR-DC205 FR-TB172"
 "test-api-surface.R","generate_rtfreport() writes over a file by default (#594)","FT-DC002","FR-DC274"
 "test-api-surface.R","generate_rtfreport(doc = ); report = still works, by name or with the file by position (#594 1.4)","FT-DC003","FR-DC269"
-"test-api-surface.R","rtf_document(file = ): generate_rtfreport(doc) writes there; a file_path given wins","FT-DC004","FR-DC123 FR-DC124 FR-IX302 FR-DC268 FR-DC271 FR-DC272 FR-DC273 FR-DC275"
+"test-api-surface.R","rtf_document(file = ): generate_rtfreport(doc) writes there; a file_path given wins","FT-DC004","FR-DC123 FR-DC124 FR-IX302 FR-DC268 FR-DC271 FR-DC392 FR-DC273 FR-DC275"
 "test-api-surface.R","rtf_section(header = , footer = ) is the section; secinfo is checked (#594 1.5, E3)","FT-DC005","FR-DC162 FR-DC168 FR-DC170 FR-DC173 FR-DC174 FR-DC175"
 "test-auto-title.R","rtf_titles() keeps the page's heading under the titles it sets (#748)","FT-DC006","FR-DC190"
 "test-cell-color.R","a declared color_table colour is added to the palette by index","FT-DC015","FR-DC105"

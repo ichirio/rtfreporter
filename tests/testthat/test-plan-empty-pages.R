@@ -90,3 +90,33 @@ test_that("FT-PL1227-3 [FR-PL1022]: (#1227) with plan_empty(), a part of no row 
   expect_true(all(c("S1", "S2") %in% unlist(full, use.names = FALSE)))
   expect_false("None." %in% unlist(full, use.names = FALSE))
 })
+
+test_that("FT-PL1233-1 [FR-PL1024]: (#1233) an empty first part with a later part that has rows gives the later part's pages, with no sentence; when every part is empty it is the sentence alone", {
+  rec <- .ep_records()
+  rec$PARAMCD <- "ALT"
+  smry <- .ep_summary()
+  smry$PARAMCD <- "ALT"
+  mk <- function(r, s) {
+    table_plan(r, cols = "TIME", rows = c(subject = "SUBJ"), value = "VAL") |>
+      plan_append(table_plan(s, cols = "TIME", rows = c(block = "variable")) |>
+                    plan_cells(continuous = "{N}"), name = "summary") |>
+      plan_paginate_rows(page_by = "PARAMCD") |>
+      plan_empty("None.", position = "replace")
+  }
+  p <- mk(rec[0L, ], smry)
+  tbl <- plan_apply(p, "table")
+  expect_false("None." %in% unlist(tbl, use.names = FALSE))
+  expect_identical(unique(tbl$.part), "summary")
+  pg <- plan_apply(p)
+  expect_length(pg, 1L)
+  expect_identical(names(pg), "ALT")
+  expect_false("None." %in% unlist(pg[[1L]]$data, use.names = FALSE))
+  expect_true(all(c("1h", "2h") %in% names(pg[[1L]]$data)))
+  expect_false(plan_is_empty(p))
+  # with records the table is as before; with none anywhere, the sentence alone
+  full <- plan_apply(mk(rec, smry), "table")
+  expect_true(all(c("S1", "S2") %in% unlist(full, use.names = FALSE)))
+  none <- plan_apply(mk(rec[0L, ], smry[0L, ]))
+  expect_length(none, 1L)
+  expect_true("None." %in% unlist(none[[1L]]$data, use.names = FALSE))
+})

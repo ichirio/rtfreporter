@@ -237,9 +237,9 @@ test_that("rtf_document(file = ): generate_rtfreport(doc) writes there; a file_p
   expect_no_error(generate_rtfreport(report = doc, other))
   # overwrite = FALSE still stops on the document's file
   expect_error(generate_rtfreport(doc, overwrite = FALSE), "already exists")
-  # no file anywhere
-  expect_error(generate_rtfreport(rtf_tables(rtf_document(), data.frame(a = 1))),
-               "rtf_document(file = )", fixed = TRUE)
+  # no file anywhere: the RTF text is returned (#1174)
+  expect_match(generate_rtfreport(rtf_tables(rtf_document(), data.frame(a = 1))),
+               "^\\{\\\\rtf1")
   expect_error(rtf_document(file = c("a.rtf", "b.rtf")), "single string")
   expect_error(rtf_document(file = ""), "single string")
   expect_error(rtf_document(file = 1), "single string")
