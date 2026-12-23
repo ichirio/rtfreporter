@@ -4866,7 +4866,7 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     as.character(data$variable) %in% "..ard_hierarchical_overall.."
   ov <- is_ov & as.character(data$stat_name) %in% "n"
   zero <- any(ov) && all(suppressWarnings(as.numeric(unlist(data$stat[ov]))) %in% 0)
-  lcol <- intersect(c(names(s_args$label %||% character()), "label", ".label"), names(tbl))[1L]
+  lcol <- intersect(c(names(s_args[["label"]] %||% character()), "label", ".label"), names(tbl))[1L]
   if (is.na(lcol)) lcol <- names(tbl)[1L]
   # no row but the overall row (plan_filter() keeps it)
   ov_labels <- unique(as.character(data$.label[is_ov]))
@@ -5030,7 +5030,7 @@ plan_apply <- function(.plan, stage = c("auto", "input", "args",
     if (is.character(own) && v %in% names(own)) return(own[[v]])
     v
   }
-  lcol <- intersect(c(names(s_args$label %||% character()), "label", ".label"), names(tbl))[1L]
+  lcol <- intersect(c(names(s_args[["label"]] %||% character()), "label", ".label"), names(tbl))[1L]
   if (is.na(lcol)) {
     .ard_stop("plan_nest(): the table has no row label column to match the level in.")
   }
