@@ -1,6 +1,6 @@
 # rtfreporter — AI developer manual
 
-**This manual documents the rtfreporter 0.9.0 codebase.**
+**This manual documents the rtfreporter 0.9.0.9000 codebase.**
 Check it matches the tree you are working in — `DESCRIPTION`'s `Version:`.
 If they differ, trust the tree, not this file.
 The manual of an installed version is `rtfreporter::rtfreporter_ai_manual(which = "dev")`.
