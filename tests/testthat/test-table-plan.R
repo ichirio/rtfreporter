@@ -4298,3 +4298,51 @@ test_that("FT-PL1242-2 [FR-PL1026]: two cells on one column where one is styled 
   expect_error(hl_plan(c("", "Characteristic"), "{col1} (N={n})", align = c(NA, "left")),
                "overlaps")
 })
+
+test_that("FT-PL1253 [FR-PL1028]: {n:sum} leaves a Total's columns out at any number of keys, in the header and in plan_header_tokens(); a cell over the Total alone keeps its N", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL[cards::ADSL$ARM != "Xanomeline Low Dose", ]
+  adsl$TRT <- as.character(adsl$ARM)
+  adsl$SEX <- as.character(adsl$SEX)
+  adsl$AGEG <- ifelse(adsl$AGE < 75, "YOUNG", "OLD")
+  ard <- cards::bind_ard(
+    cards::ard_tabulate(adsl, variables = TRT),
+    cards::ard_tabulate(adsl, by = c(TRT, AGEG), variables = SEX),
+    cards::ard_tabulate(adsl, by = TRT, variables = SEX))
+  arms <- table(adsl$TRT)
+  nv <- c(arms, table(paste(adsl$TRT, adsl$AGEG, sep = "____")))
+  # (the Total column of each arm has the arm's N)
+  nv_total <- c(nv, stats::setNames(as.numeric(arms), paste0(names(arms), "____Total")))
+  hdr <- data.frame(line = c("1", "1", "2"), cols = c("row_label", ".values", "Placebo____Total"),
+                    span = NA, text = c("", "ALL sum={n:sum}", "Tot={n:sum}"),
+                    align = c(NA, NA, "center"))
+  plan <- function(total, values) {
+    p <- suppressMessages(normalize_ard(ard)) |>
+      table_plan(cols = c("TRT", "AGEG"), rows = c(group = "variable")) |>
+      plan_cells(categorical = "{n}", notes = FALSE)
+    if (total) p <- plan_total(p)
+    plan_stub(p, name = "row_label", before = TRUE) |>
+      plan_col_header(header = hdr[1:2, 1:4], values = values)
+  }
+  head_of <- function(p, line = 1L) {
+    out <- suppressWarnings(suppressMessages(plan_apply(p, "pages")))
+    unname(unlist(lapply((if (inherits(out, "rtftable")) out else out[[1L]])$col_header[[line]],
+                         function(z) as.character(if (is.list(z)) z$label else z))))
+  }
+  sum_token <- function(p) {
+    tk <- plan_header_tokens(p)
+    tk$values[tk$token == "{n:sum}"][[1L]]
+  }
+  all_n <- sum(arms)
+  # no Total: the arms' columns
+  expect_identical(head_of(plan(FALSE, nv)), c("", sprintf("ALL sum=%d", all_n)))
+  expect_equal(sum_token(plan(FALSE, nv)), all_n)
+  # with a Total column an arm (one more key level: "Placebo____Total"), with or without a number of its own
+  for (v in list(nv, nv_total)) {
+    expect_identical(head_of(plan(TRUE, v)), c("", sprintf("ALL sum=%d", all_n)))
+    expect_equal(sum_token(plan(TRUE, v)), all_n)
+  }
+  # a cell over the Total alone keeps the Total's N
+  p <- plan(TRUE, nv_total) |> plan_col_header(header = hdr, values = nv_total)
+  expect_true(sprintf("Tot=%d", arms[["Placebo"]]) %in% head_of(p, 2L))
+})
