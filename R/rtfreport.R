@@ -160,8 +160,9 @@
 #' takes more lines than the page's rows (`max_rows`) were counted for, and a
 #' full page may spill its last rows onto an extra, unnumbered page.  When
 #' a line may wrap and a page of its section is full, [generate_rtfreport()]
-#' says so in a message, with the pages and by how much to lower `max_rows`
-#' (the widths are estimates; the pages are left as they are).
+#' says so in a message, with the pages (the widths are estimates, so look at
+#' the pages: if one has spilled, shorten the line or lower `max_rows`; the
+#' pages are left as they are).
 #'
 #' @param rows The header (or footer) content, row by row: a single named
 #'   character vector for one row, or a `list` of them for several rows. Within

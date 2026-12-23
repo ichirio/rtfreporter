@@ -11,12 +11,13 @@
   generate_rtfreport(doc, f)
 }
 
-test_that("FT-DC6807 [FR-DC391]: a footer line that may wrap is said once, with the full pages and how much to lower max_rows; a short table or a line that fits says nothing", {
+test_that("FT-DC6807 [FR-DC391]: a footer line that may wrap is said once, with the full pages and no figure; a short table or a line that fits says nothing", {
   long <- paste0("/home/user/studies/XYZ-001/", strrep("deliverables/", 12), "L-16-2-7.R")
   # long footer, full pages (100 rows at 40 a page: pages 1 and 2 are full)
   expect_message(.bw_render(long, 100L),
-                 "the page footer's line 1 may take 3 lines; full pages 1, 2: lower `max_rows` by 2",
+                 "the page footer's line 1 may take 3 lines; full pages 1, 2",
                  fixed = TRUE)
+  expect_message(.bw_render(long, 100L), "shorten the line or lower `max_rows`", fixed = TRUE)
   # long footer, a short table: no full page
   expect_no_message(.bw_render(long, 10L))
   # a footer that fits, full pages

@@ -3146,13 +3146,13 @@ generate_rtfreport <- function(doc, file_path = NULL, overwrite = TRUE,
     }))))
     if (!length(pages)) next
     out <- c(out, sprintf(
-      "  the page %s's line %d may take %d lines; full page%s %s: lower `max_rows` by %d",
+      "  the page %s's line %d may take %d lines; full page%s %s",
       ws[[1L]]$band, ws[[1L]]$row, n, if (length(pages) > 1L) "s" else "",
-      .page_list_text(pages), n - 1L))
+      .page_list_text(pages)))
   }
   if (!length(out)) return(invisible(NULL))
   message(paste(c(
-    "A header / footer line may be longer than its cell, so it wraps, and the page may then spill its last rows onto an extra, unnumbered page (the widths are estimates):",
+    "A header / footer line may be longer than its cell, so it wraps, and a full page may then push its last rows onto an extra, unnumbered page (the widths are estimates). Look at these pages; if so, shorten the line or lower `max_rows`:",
     out), collapse = "\n"))
   invisible(NULL)
 }
