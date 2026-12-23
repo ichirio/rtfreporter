@@ -932,6 +932,21 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
     # key the numbers do not carry)
     nd <- if (!is.null(sp) && !identical(sp, "each")) match(sp, keys)
     for (g in groups) {
+      # a cell with a text over columns that are not next to each other would
+      # stand over the columns between them too: say so, as col_cell() does
+      if (length(g) > 1L && any(diff(g) > 1L) && nzchar(cl[["text"]] %||% "")) {
+        between <- setdiff(seq(min(g), max(g)), g)
+        key <- if (grepl("^[^=|]+=[^|]+$", cl[["cols"]])) trimws(sub("=.*$", "", cl[["cols"]]))
+        .ard_stop(sprintf(paste0(
+          "`col_header`: the cell %s (`cols = %s`) matches columns that are not next to each other: %s.",
+          "\n  The columns between them (%s) would be under its text too.",
+          "\n  Write one cell for each run of adjacent columns%s."),
+          sQuote(cl[["text"]]), sQuote(cl[["cols"]]),
+          paste(page_names[g], collapse = ", "), paste(page_names[between], collapse = ", "),
+          if (!is.null(key)) sprintf(" (`span = %s`: one cell for each value of %s under each outer value)",
+                                     dQuote(key, FALSE), key)
+          else " (a `span` naming a column key does it)"))
+      }
       units[[length(units) + 1L]] <- list(
         line = cl[["line"]], pos = range(g), text = cl[["text"]] %||% "",
         n_depth = if (length(g) == 1L && grepl("{n", cl[["text"]] %||% "", fixed = TRUE)) nd,

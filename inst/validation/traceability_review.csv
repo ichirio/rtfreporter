@@ -4868,4 +4868,5 @@
 "FT-PL1240-2","FR-PL1025","asserts","a page for each sex, SOC X 1 / Y 5 in F and X 7 / Y 2 in M: expect_identical(r$label, c(""F"", ""Y"", ""y1"", ""X"", ""x1"", ""M"", ""X"", ""x1"", ""Y"", ""y1""))","yes"
 "FT-PL1242","FR-PL1026","asserts","a blank cell then ""Characteristic"" on row_label with a ""{col1} (N={n})"" spanning cell over single columns: expect_identical(h[1L], ""Characteristic"") and the arms ""Placebo (N=86)""...; the other way round: """"; without {n} the same","yes"
 "FT-PL1242-2","FR-PL1026","asserts","the same line with align on one of the two cells: expect_error(..., ""overlaps"")","yes"
+"FT-PL1251","FR-PL1027","asserts","SEX = F on arm x sex over a Placebo M column between: expect_error(..., ""not next to each other"") naming Placebo____M and span = ""SEX""; with span = ""SEX"" Female stands over each F column; an empty text goes on","yes"
 "FT-PL1253","FR-PL1028","asserts","arm x age group with and without plan_total(), the Total column with or without a number of its own: the header cell over every column says the arms' sum and plan_header_tokens() lists the same; a cell over the Total alone says the Total's N","yes"
