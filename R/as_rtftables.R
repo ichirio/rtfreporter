@@ -551,10 +551,10 @@
 #'   \describe{
 #'     \item{`FALSE`}{(default) none.}
 #'     \item{`TRUE`}{the built-in cell format `"count_pct"`, which realigns
-#'       `"n (xx.x)"` count/percent cells to a uniform width.  A whole number
-#'       alone in such a column (a `0`, the `n` of a row) stands under their
-#'       counts; other text, and a column without such cells, is left as it
-#'       is.}
+#'       `"n (xx.x)"` count/percent cells to a uniform width.  A `0` alone
+#'       in such a column is a count too and stands under them, as
+#'       `"0 (0.0)"` does; another whole number is a row of its own (an
+#'       `n`) and is left as it is, as other text is.}
 #'     \item{a name or a function}{The **name of any built-in**
 #'       (`"count_paren"`, `"value_paren"`, `"right_align"`, ... -- the
 #'       `fmt_` prefix is optional) or a function of your own, in which case
