@@ -21,6 +21,12 @@ test_that("FT-TB1260-1 [FR-TB642]: a cut inside an inner group repeats every hea
     expect_identical(ih_lab(p)[[2L]][1:3], c("GI disorders (Cont.)", "  Vomiting (Cont.)", "    Grade 3"), label = split)
     expect_identical(p[[2L]]$data[[2L]][1:2], c("", ""), label = split)
   }
+  # a page per group cut by max_rows, and the pages of a page_by value
+  p <- ih_pages(ih_gi, split = "by_value", max_rows = 8L, min_group_rows = 1L)
+  expect_identical(ih_lab(p)[[2L]], c("GI disorders (Cont.)", "  Vomiting (Cont.)", "    Grade 3"))
+  two <- rbind(cbind(ih_gi, sex = "F"), cbind(ih_gi, sex = "M"))
+  p <- ih_pages(two, page_by = "sex", drop_cols = "sex", split = "group_force", max_rows = 8L, min_group_rows = 1L)
+  for (i in c(2L, 4L)) expect_identical(ih_lab(p)[[i]][1:3], c("GI disorders (Cont.)", "  Vomiting (Cont.)", "    Grade 3"))
   # cont_label = "" repeats the headings alone, as it does the outer one
   p <- ih_pages(ih_gi, split = "group_force", max_rows = 8L, min_group_rows = 1L, cont_label = "")
   expect_identical(ih_lab(p)[[2L]][1:2], c("GI disorders", "  Vomiting"))
@@ -86,4 +92,49 @@ test_that("FT-TB1260-5 [FR-TB642]: two levels, a label with blanks of its own am
 test_that("FT-TB1260-6 [FR-TB642]: first_rows that cuts inside an inner group: the next page repeats both headings", {
   p <- as_rtftables(ih_gi, split = "group_force", max_rows = 8L, first_rows = 7L)
   expect_identical(ih_lab(p)[[2L]][1:3], c("GI disorders (Cont.)", "  Vomiting (Cont.)", "    Grade 2"))
+})
+
+# the same through a plan: SOC, term and grade as row keys, the terms' and
+# SOCs' own numbers on their headings
+ih_plan <- function(...) {
+  socs <- list("GI disorders" = c(Nausea = 4L, Vomiting = 4L), "Skin disorders" = c(Rash = 4L, Pruritus = 3L))
+  d <- do.call(rbind, lapply(names(socs), function(s) rbind(
+    data.frame(SOC = s, PT = NA, GRADE = NA),
+    do.call(rbind, lapply(names(socs[[s]]), function(p)
+      data.frame(SOC = s, PT = p, GRADE = c(NA, paste("Grade", seq_len(socs[[s]][[p]])))))))))
+  d$TRT <- "Drug A"
+  d$variable <- "AE"
+  d$stat_name <- "n"
+  d$stat <- seq_len(nrow(d))
+  p <- table_plan(d, cols = "TRT", rows = c(soc = "SOC", pt = "PT"), label = c(grade = "GRADE")) |>
+    plan_cells("{n}", notes = FALSE) |>
+    plan_stub(name = "row_label", before = TRUE) |>
+    plan_paginate_rows(split = "group_force", ...) |>
+    plan_apply()
+  lapply(p, function(z) data.frame(l = gsub(nb, "  ", z$data[[1L]], fixed = TRUE), n = z$data[[2L]], stringsAsFactors = FALSE))
+}
+
+test_that("FT-PL1260 [FR-PL1033]: plan_paginate_rows(cont_label = , min_group_rows = ) hold for every level of a three-level table; no row doubled or lost", {
+  body <- function(p) unlist(lapply(p, function(x) x$l[!is.na(x$n) & nzchar(x$n)]))
+  all_rows <- body(ih_plan(max_rows = 100L))
+  expect_length(all_rows, 21L)
+  # the text of one's own on both levels
+  p <- ih_plan(max_rows = 9L, cont_label = " (continued)", min_group_rows = 2L)
+  expect_identical(p[[2L]]$l[1:3], c("GI disorders (continued)", "  Vomiting (continued)", "    Grade 3"))
+  expect_identical(body(p), all_rows)
+  # 3 rows wanted: Vomiting would keep two, so it moves whole
+  p <- ih_plan(max_rows = 9L, cont_label = " (continued)", min_group_rows = 3L)
+  expect_identical(utils::tail(p[[1L]]$l, 1L), "    Grade 4")
+  expect_identical(p[[2L]]$l[1:3], c("GI disorders (continued)", "  Vomiting", "    Grade 1"))
+  expect_identical(body(p), all_rows)
+  # no text: the headings alone, on both levels, without their numbers
+  p <- ih_plan(max_rows = 9L, cont_label = "", min_group_rows = 2L)
+  expect_identical(p[[2L]]$l[1:3], c("GI disorders", "  Vomiting", "    Grade 3"))
+  expect_false(any(nzchar(p[[2L]]$n[1:2]) & !is.na(p[[2L]]$n[1:2])))
+  expect_identical(body(p), all_rows)
+  # 0: a heading may stand alone at the foot
+  p <- ih_plan(max_rows = 7L, min_group_rows = 0L)
+  expect_identical(utils::tail(p[[1L]]$l, 1L), "  Vomiting")
+  expect_identical(p[[2L]]$l[1:3], c("GI disorders (Cont.)", "  Vomiting (Cont.)", "    Grade 1"))
+  expect_identical(body(p), all_rows)
 })
