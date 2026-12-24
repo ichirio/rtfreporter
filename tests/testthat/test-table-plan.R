@@ -4361,6 +4361,15 @@ test_that("FT-PL1251 [FR-PL1027]: a header cell with a text over columns that ar
   # one cell for each value under each outer value: the way the message says
   r <- suppressMessages(run("SEX = F", "Female", span = "SEX"))
   expect_identical(r[[1L]]$col_header[[1L]], c("", "Female", "", "Female", ""))
+  # the first and the last column written for a range: the message has the range
+  # (not for a key's value: Female over 2:4 would stand over the men too)
+  for (cols in c("2 | 5", "Placebo____F | Xanomeline High Dose____M")) {
+    expect_error(suppressMessages(run(cols, "All")), "or `cols = 2:5` for all the columns between them too", fixed = TRUE)
+  }
+  e <- expect_error(suppressMessages(run("SEX = F", "Female")))
+  expect_no_match(conditionMessage(e), "2:4", fixed = TRUE)
+  h <- suppressMessages(run("2:5", "All"))[[1L]]$col_header[[1L]]
+  expect_identical(c(h[[2L]]$from, h[[2L]]$to), c(2L, 5L))
   # a blank cell over such columns, as before
   expect_no_error(suppressMessages(run("SEX = F", "")))
 })
