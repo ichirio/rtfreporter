@@ -289,3 +289,43 @@ test_that("FT-FM110 [FR-FM200]: the count_pct alignment keeps the percent's own 
   # two decimals are kept too
   expect_match(got[4L], "(6.25%)", fixed = TRUE)
 })
+
+# ──────── a whole number alone among count/percent cells (#1263) ───────────
+
+test_that("FT-FM1263-1 [FR-FM262]: a whole number alone stands under the counts, padded to the widest cell; with a percent sign too", {
+  f <- function(x, ...) unbsp(rtfreporter:::.realign_count_pct(x, ...))
+  expect_identical(f(c("12 (15.4)", "0", "78", "78 (100.0)", "5 (6.4)")),
+                   c(" 12 (15.4)", "  0       ", " 78       ", " 78  (100)", "  5  (6.4)"))
+  expect_identical(f(c("12 (15.4%)", "0", "78", "78 (100%)")),
+                   c(" 12 (15.4%)", "  0        ", " 78        ", " 78  (100%)"))
+  # the same text as a zero written with its percent
+  expect_identical(f(c("12 (15.4%)", "0")), f(c("12 (15.4%)", "0 (0.0%)")))
+})
+
+test_that("FT-FM1263-2 [FR-FM262]: counts of four digits widen the count field of the whole column", {
+  f <- function(x, ...) unbsp(rtfreporter:::.realign_count_pct(x, ...))
+  ones <- function(x) as.integer(regexpr("[0-9]( |$)", x))
+  out <- f(c("1234 (56.7)", "12 (0.6)", "0", "2176", "-"), na = "-")
+  expect_identical(out, c("1234 (56.7)", "  12  (0.6)", "   0       ", "2176       ", "   -       "))
+  expect_identical(ones(out[1:4]), rep(4L, 4L))
+  # the whole number alone is the only one of four digits
+  expect_identical(f(c("12 (0.6)", "2176")), c("  12  (0.6)", "2176       "))
+})
+
+test_that("FT-FM1263-3 [FR-FM262]: other text, missing values, decimals and a column without count/percent cells are left as they are", {
+  f <- function(x, ...) unbsp(rtfreporter:::.realign_count_pct(x, ...))
+  x <- c("12 (15.4)", "-", "NE", NA, "", "3.5", "75.2 (8.63)", "18, 87", "<1")
+  expect_identical(f(x)[-1L], x[-1L])
+  expect_identical(f(c("0", "0", "78")), c("0", "0", "78"))
+  expect_identical(f(c("78", "75.2 (8.63)", "74.0", "18, 87")), c("78", "75.2 (8.63)", "74.0", "18, 87"))
+})
+
+test_that("FT-FM1263-4 [FR-FM262]: a demographics column keeps its mean (SD) and range, its n and counts line up, on every page", {
+  df <- data.frame(label = c("n", "Mean (SD)", "Median", "Range", "Female", "Male", "Other"),
+                   a = c("78", "75.2 (8.63)", "76.0", "52, 89", "40 (51.3%)", "38 (48.7%)", "0"), stringsAsFactors = FALSE)
+  p <- as_rtftables(df, align_count_pct = TRUE, split = "rows", split_rows = 6L)
+  expect_length(p, 2L)
+  expect_identical(unbsp(p[[1L]]$data$a), c(" 78        ", "75.2 (8.63)", "76.0", "52, 89", " 40 (51.3%)"))
+  # page 2 has one count/percent cell, padded as on page 1
+  expect_identical(unbsp(p[[2L]]$data$a), c(" 38 (48.7%)", "  0        "))
+})

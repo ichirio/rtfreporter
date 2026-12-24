@@ -227,5 +227,19 @@ fmt_count_pct <- function(count, pct,
       }
     }
   }
+  # A whole number alone (a 0, the n of a row) among the count/percent cells:
+  # its ones digit under theirs, padded to the column's widest cell (#1263).  A
+  # count of more than three digits widens the count field of every cell.
+  bare <- !is.na(x) & !hit & grepl("^\\s*\\d+\\s*$", x) & !(nzchar(na) & trimws(x) %in% na)
+  if (any(hit) && any(bare)) {
+    n     <- c(as.character(as.integer(vapply(m[hit], `[`, "", 2L))), trimws(x[bare]))
+    field <- max(3L, nchar(n))
+    done  <- hit | (pad_na & (is.na(x) | trimws(x) %in% na))
+    own   <- rep(3L, length(x))
+    own[hit] <- pmax(3L, nchar(n[seq_len(sum(hit))]))
+    out[done]  <- paste0(strrep(nbsp, field - own[done]), out[done])
+    out[bare]  <- paste0(strrep(nbsp, field - nchar(trimws(x[bare]))), trimws(x[bare]))
+    out[bare]  <- paste0(out[bare], strrep(nbsp, pmax(0L, max(nchar(out[hit])) - field)))
+  }
   out
 }
