@@ -4249,8 +4249,7 @@ test_that("a leaf cell's {n} over arm x sex is not the arm's (no outer level tak
   skip_if_not_installed("cards")
   f <- rtfreporter:::.plan_header_fill
   h <- rtf_col_header(list(col_cell(1, ""), col_cell(2, "{n}")), c("Term", "{n}"))
-  expect_warning(out <- f(h, c("A" = 30), c("A____x"), 1L, "____"), "could not be read")
-  expect_identical(out[[2L]], c("Term", "NA"))
+  expect_error(f(h, c("A" = 30), c("A____x"), 1L, "____"), "Write `{n1}` for the number of A.", fixed = TRUE)
 })
 
 # a header line of plain cells says one thing a column: of two cells on the same
@@ -4456,4 +4455,37 @@ test_that("FT-PL1256 [FR-PL1031]: {n} in a header cell over several arms stops a
   # an arm without a number: no sum either, NA with the warning that says why
   expect_warning(x <- head1(by_arm, "TRT", "All (N={n})", arms[1:2]), "could not be read", fixed = TRUE)
   expect_identical(unname(x), "All (N=NA)")
+})
+
+# the arm's columns Value and Change have no number of their own, the arm has
+# one: {n} over one of them names the arm's token (#1259)
+test_that("FT-PL1259 [FR-PL1032]: {n} over a column whose level has no number stops and names the outer key's token; one missing number or none at all is NA", {
+  d <- expand.grid(stat_name = "mean", TRT = c("Placebo", "Drug A"), COL = c("AVAL", "CHG"), .label = c("Week 2", "Week 4"),
+                   stringsAsFactors = FALSE)
+  d$variable <- "ALT"
+  d$.kind <- "continuous"
+  d$stat <- seq_len(nrow(d)) / 2
+  heads <- function(text, values) {
+    out <- table_plan(d, cols = c("TRT", "COL"), rows = c(group = "variable")) |>
+      plan_cells("{mean}", notes = FALSE) |>
+      plan_stub(name = "row_label", before = TRUE) |>
+      plan_col_header(header = data.frame(line = 1, cols = c("row_label", ".values"), span = c(NA, "each"), text = c("", text)),
+                      values = values) |>
+      plan_apply() |> suppressMessages()
+    first <- if (inherits(out, "rtftable")) out else out[[1L]]
+    unname(vapply(first$col_header[[1L]], function(z) as.character(if (is.list(z)) z$label else z), "")[-1L])
+  }
+  arms <- c(Placebo = 86, "Drug A" = 84)
+  e <- expect_error(heads("{col1} (N={n})", arms))
+  expect_match(conditionMessage(e), "says `{n}` over Placebo____AVAL, which has no number of its own.", fixed = TRUE)
+  expect_match(conditionMessage(e), "Write `{n1}` for the number of Placebo.", fixed = TRUE)
+  # the way out works
+  expect_identical(heads("{col1} (N={n1})", arms), c("Placebo (N=86)", "Placebo (N=86)", "Drug A (N=84)", "Drug A (N=84)"))
+  # the other columns of the level have theirs: one is missing, NA
+  own <- c(arms, "Placebo____AVAL" = 80, "Placebo____CHG" = 79, "Drug A____AVAL" = 81)
+  expect_warning(h <- heads("{col} (N={n})", own), "{n} over 'Drug A____CHG'", fixed = TRUE)
+  expect_identical(h, c("AVAL (N=80)", "CHG (N=79)", "AVAL (N=81)", "CHG (N=NA)"))
+  # no number at any level: NA
+  expect_warning(h <- heads("{n}", c(Other = 5)), "could not be read", fixed = TRUE)
+  expect_identical(unique(h), "NA")
 })

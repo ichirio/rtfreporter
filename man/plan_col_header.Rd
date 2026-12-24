@@ -36,7 +36,9 @@ number totalled over the columns the cell covers (a spanner over one
 arm shows that arm's N, one over all of them the study total; a cell
 over several arms that says \code{{n}} stops and names this token), and
 \verb{\{n:<column>\}}, the number of one named column
-(\code{"A={n:Placebo}"}).  \code{{n1}}, \code{{n2}}, ... name a depth of the keys.
+(\code{"A={n:Placebo}"}).  \code{{n1}}, \code{{n2}}, ... name a depth of the keys: over
+an arm's Value and Change columns \code{{n1}} is the arm's number (\code{{n}}, the
+column's own, stops there).
 \code{print()} of the plan lists every token it offers, with its values;
 see also \code{\link[=plan_header_tokens]{plan_header_tokens()}}.}
 

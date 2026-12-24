@@ -3902,7 +3902,9 @@ plan_style <- function(.plan, border = NULL, align_count_pct = NULL,
 #'   arm shows that arm's N, one over all of them the study total; a cell
 #'   over several arms that says `{n}` stops and names this token), and
 #'   `{n:<column>}`, the number of one named column
-#'   (`"A={n:Placebo}"`).  `{n1}`, `{n2}`, ... name a depth of the keys.
+#'   (`"A={n:Placebo}"`).  `{n1}`, `{n2}`, ... name a depth of the keys: over
+#'   an arm's Value and Change columns `{n1}` is the arm's number (`{n}`, the
+#'   column's own, stops there).
 #'   `print()` of the plan lists every token it offers, with its values;
 #'   see also [plan_header_tokens()].
 #' @param values What the `{tokens}` take.  A named list, **each name a
@@ -7640,6 +7642,22 @@ plan_n_candidates <- function(.plan) {
           key <- paste(pp[seq_len(min(n_depth, depth))], collapse = sep)
         }
         val <- lookup(v, key, all_cols)
+        # no column has a number at this cell's level, but the group it is in
+        # has one: stop and name that level's token, never print it as the
+        # column's own (#1252, #1259)
+        if (all(is.na(val)) && !is.null(key)) {
+          kd <- length(parts(key))
+          up <- vapply(seq_len(kd - 1L), function(i)
+            paste(pp[seq_len(i)], collapse = sep), "")
+          i <- which(up %in% names(v)[!is.na(v)])
+          if (length(i) && !any(lengths(strsplit(names(v), sep, fixed = TRUE)) == kd)) {
+            i <- max(i)
+            .ard_stop(sprintf(paste0(
+              "`col_header`: the cell %s says `%s` over %s, which has no number of its own.",
+              "\n  Write `{%s%d}` for the number of %s."),
+              sQuote(gsub("\n", " ", tpl, fixed = TRUE)), tk, key, nm, i, up[i]))
+          }
+        }
         # a cell over several columns of no one group has no number of its
         # own; when their sum can be said, stop and name that token (#1256)
         if (all(is.na(val)) && depth == 0L && length(over) > 1L &&
