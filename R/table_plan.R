@@ -3903,7 +3903,9 @@ plan_style <- function(.plan, border = NULL, align_count_pct = NULL,
 #'   arm shows that arm's N, one over all of them the study total; a cell
 #'   over several arms that says `{n}` stops and names this token), and
 #'   `{n:<column>}`, the number of one named column
-#'   (`"A={n:Placebo}"`).  `{n1}`, `{n2}`, ... name a depth of the keys.
+#'   (`"A={n:Placebo}"`).  `{n1}`, `{n2}`, ... name a depth of the keys: over
+#'   an arm's Value and Change columns `{n1}` is the arm's number (`{n}`, the
+#'   column's own, stops there).
 #'   `print()` of the plan lists every token it offers, with its values;
 #'   see also [plan_header_tokens()].
 #' @param values What the `{tokens}` take.  A named list, **each name a
@@ -7487,6 +7489,8 @@ plan_n_candidates <- function(.plan) {
     if (is.null(col)) character(0) else
       strsplit(col, sep, fixed = TRUE)[[1L]]
   }
+  # a column as a message says it: its levels, the outer first
+  levels_of <- function(x) gsub(sep, " / ", x, fixed = TRUE)
   # `n` may be one value, a vector named by column, or a NAMED LIST of
   # either -- and then each name is its own token.  That is how a
   # header says both numbers at once: the study total in a spanner
@@ -7641,6 +7645,23 @@ plan_n_candidates <- function(.plan) {
           key <- paste(pp[seq_len(min(n_depth, depth))], collapse = sep)
         }
         val <- lookup(v, key, all_cols)
+        # no column has a number at this cell's level, but the group it is in
+        # has one: stop and name that level's token, never print it as the
+        # column's own (#1252, #1259)
+        if (all(is.na(val)) && !is.null(key)) {
+          kd <- length(parts(key))
+          up <- vapply(seq_len(kd - 1L), function(i)
+            paste(pp[seq_len(i)], collapse = sep), "")
+          i <- which(up %in% names(v)[!is.na(v)])
+          if (length(i) && !any(lengths(strsplit(names(v), sep, fixed = TRUE)) == kd)) {
+            i <- max(i)
+            .ard_stop(sprintf(paste0(
+              "`col_header`: the cell %s says `%s` over the column%s %s of %s, which has no number of its own.",
+              "\n  Write `{%s%d}` for the number of %s."),
+              sQuote(gsub("\n", " ", tpl, fixed = TRUE)), tk, if (length(over) > 1L) "s" else "",
+              pp[kd], levels_of(up[kd - 1L]), nm, i, levels_of(up[i])))
+          }
+        }
         # a cell over several columns of no one group has no number of its
         # own; when their sum can be said, stop and name that token (#1256)
         if (all(is.na(val)) && depth == 0L && length(over) > 1L &&
@@ -7649,7 +7670,7 @@ plan_n_candidates <- function(.plan) {
             "`col_header`: `%s` is one column's number; the cell %s covers %s.",
             "\n  Write `{%s:sum}` for the number of all of them."),
             tk, sQuote(gsub("\n", " ", tpl, fixed = TRUE)),
-            paste(over, collapse = ", "), nm))
+            paste(levels_of(over), collapse = ", "), nm))
         }
         out <- gsub(tk, say(val, nm), out, fixed = TRUE)
       }
