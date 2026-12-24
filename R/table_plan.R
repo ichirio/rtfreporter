@@ -945,7 +945,8 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
           paste(page_names[g], collapse = ", "), paste(page_names[between], collapse = ", "),
           if (!is.null(key)) sprintf(" (`span = %s`: one cell for each value of %s under each outer value)",
                                      dQuote(key, FALSE), key)
-          else " (a `span` naming a column key does it)"))
+          else sprintf(" (a `span` naming a column key does it), or `cols = %d:%d` for all the columns between them too",
+                       min(g), max(g))))
       }
       units[[length(units) + 1L]] <- list(
         line = cl[["line"]], pos = range(g), text = cl[["text"]] %||% "",
