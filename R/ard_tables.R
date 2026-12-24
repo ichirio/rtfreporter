@@ -1002,6 +1002,8 @@
 .ard_lost_values <- function(s, tpl, skip, round_type) {
   if (is.na(tpl) || nrow(s) < 2L) return(NULL)
   sn <- as.character(s$stat_name)
+  # (every statistic once -- nearly every cell: none can be lost)
+  if (!anyDuplicated(sn)) return(NULL)
   for (tk in .ard_tokens(tpl)) {
     p <- .ard_token_parts(tk)
     j <- which(sn == p$name)
