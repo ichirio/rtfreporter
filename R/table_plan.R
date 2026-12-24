@@ -3899,7 +3899,8 @@ plan_style <- function(.plan, border = NULL, align_count_pct = NULL,
 #'   }
 #'   The tokens a cell may use besides `{col}` and `{n}`: `{n:sum}`, the
 #'   number totalled over the columns the cell covers (a spanner over one
-#'   arm shows that arm's N, one over all of them the study total), and
+#'   arm shows that arm's N, one over all of them the study total; a cell
+#'   over several arms that says `{n}` stops and names this token), and
 #'   `{n:<column>}`, the number of one named column
 #'   (`"A={n:Placebo}"`).  `{n1}`, `{n2}`, ... name a depth of the keys.
 #'   `print()` of the plan lists every token it offers, with its values;
@@ -7638,8 +7639,18 @@ plan_n_candidates <- function(.plan) {
         if (!is.null(n_depth) && !is.null(key) && !(key %in% names(v))) {
           key <- paste(pp[seq_len(min(n_depth, depth))], collapse = sep)
         }
-        out <- gsub(tk, say(lookup(v, key, all_cols), nm), out,
-                    fixed = TRUE)
+        val <- lookup(v, key, all_cols)
+        # a cell over several columns of no one group has no number of its
+        # own; when their sum can be said, stop and name that token (#1256)
+        if (all(is.na(val)) && depth == 0L && length(over) > 1L &&
+            !is.na(summed(v, over))) {
+          .ard_stop(sprintf(paste0(
+            "`col_header`: `%s` is one column's number; the cell %s covers %s.",
+            "\n  Write `{%s:sum}` for the number of all of them."),
+            tk, sQuote(gsub("\n", " ", tpl, fixed = TRUE)),
+            paste(over, collapse = ", "), nm))
+        }
+        out <- gsub(tk, say(val, nm), out, fixed = TRUE)
       }
     }
     out
