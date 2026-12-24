@@ -10,7 +10,9 @@
 on:
   pull_request:
     branches: [next]
-    types: [opened, synchronize, reopened, labeled]
+    # (not `opened`: a pull request opened with its label sends `labeled` too,
+    # and its tests ran twice)
+    types: [synchronize, reopened, labeled]
 
 name: quick-check
 

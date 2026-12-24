@@ -53,7 +53,8 @@ next page; a cut inside a group is pulled back so at least this many of
 its rows go on to the next page.}
 
 \item{cont_label}{The text added to a group's heading on the page it is
-continued on, \code{as_rtftables(cont_label = )}.}
+continued on, \code{as_rtftables(cont_label = )}; in an indented table of three
+or more levels also to the headings inside the group that go on.}
 
 \item{page_by}{The column(s) whose value partitions the body \strong{first},
 each value a page named after it, \code{as_rtftables(page_by = )}; the

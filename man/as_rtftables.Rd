@@ -304,7 +304,9 @@ vector the same length as \code{sort_by} (one direction per key).  Ignored when
 \item{cont_label}{Character (default \code{" (Cont.)"}).  Suffix appended to a
 group's label on the second and later pages it continues onto (the
 group-aware splits), marking a continued group.  One string; \code{""}
-repeats the label alone.  A group whose only rows past a cut are blank
+repeats the label alone.  In an indented table of three or more levels the
+headings inside the group that go on are repeated too, under it (the
+SOC, then the preferred term), without their numbers; each counts toward \code{max_rows}.  A group whose only rows past a cut are blank
 rows -- a listing record's blank row, or the separators \code{blank_rows}
 counts -- is not continued: no continuation row, and those blank rows,
 which would open the next page, are dropped.}
@@ -316,7 +318,9 @@ page would end on a group that \emph{starts} on that page while showing fewer
 than \code{min_group_rows} of the group's child rows (the rows after its first
 row), the whole group is moved to the next page; and a cut inside a group
 is pulled back so at least \code{min_group_rows} of its rows go on to the next
-page.  This prevents a lone group header being stranded at the foot of a
+page.  In an indented table of three or more levels a heading inside the
+group that would keep fewer than \code{min_group_rows} of its rows moves down
+too.  This prevents a lone group header being stranded at the foot of a
 page with none (or too few) of its members.  Set to \code{0} to disable.}
 
 \item{blank_rows}{Where to insert blank separator rows in the body.  \code{NULL}
