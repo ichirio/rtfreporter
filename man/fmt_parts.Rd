@@ -42,7 +42,10 @@ points, parentheses, commas and slashes line up.  Padding that would fall
 just after a \code{(} goes before it: \code{"  2   (2.4)"}, not \code{"2 ( 2.4)"}.  A
 number with fewer decimals than the others is padded after it, so
 \code{"(<1\%)"} and \code{"(100)"} have their units digit under the units digit of
-\code{"(42.5\%)"} and \code{"(36.6)"}, and the \verb{)} still lines up.
+\code{"(42.5\%)"} and \code{"(36.6)"}, and the \verb{)} still lines up.  An \code{NE} that a
+closing bracket follows at once is the exception: it takes no padding, the
+bracket stands right after it (\code{"(11.9, NE)"}), and the numbers' rows line
+up among themselves.
 \item \strong{Across forms} the units digit of every cell's first number is in one
 column, whatever is written before it on the same line (\code{"("}, \code{"<"},
 \code{"-"}), so a bare \code{"0"}, an \code{"NE"}, a count and an estimate share it.

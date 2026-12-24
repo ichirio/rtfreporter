@@ -23,7 +23,7 @@ test_that("FT-FM5710 [FR-FM257]: the first number of every form has its units di
   expect_identical(.parts(c("75", "129.7 (16.19)", "-0.4 (10.99)", "95, 171")),
                    c(" 75          ", "129.7 (16.19)", " -0.4 (10.99)", " 95, 171     "))
   expect_identical(.parts(c("18.2 (15.2, 19.6)", "NE (21.3, NE)")),
-                   c("18.2 (15.2, 19.6)", "NE   (21.3, NE  )"))
+                   c("18.2 (15.2, 19.6)", "NE   (21.3, NE)  "))
   expect_identical(.parts(c("6.30 (1.13)", "(4.08, 8.53)", "(-2.71, 1.75)")),
                    c("  6.30 (1.13)", " (4.08, 8.53)", "(-2.71, 1.75)"))
   expect_identical(.parts(c("0.0905", "<0.001", "0.034")),
@@ -77,4 +77,14 @@ test_that("FT-FM5714 [FR-FM261]: \"parts\" names fmt_parts() as a cell format; w
   # the same through a plan
   pg <- plan_apply(table_plan(df) |> plan_columns(cell_format = "parts"))
   expect_identical(pg[[1L]]$data$A, fmt_parts(df$A))
+})
+
+test_that("FT-FM5715 [FR-FM262]: an NE that a closing bracket follows at once takes no padding; the numbers' rows line up", {
+  expect_identical(.parts(c("18.2 (15.2, 19.6)", "NE (NE, NE)", "8.4 (6.1, 10.0)")),
+                   c("18.2 (15.2, 19.6)", "NE   (NE  , NE)  ", " 8.4  (6.1, 10.0)"))
+  expect_identical(.parts(c("18.2 (15.2, 19.6)", "18.2 (NE, 19.6)", "8.4 (6.1, 10.0)")),
+                   c("18.2 (15.2, 19.6)", "18.2 (NE  , 19.6)", " 8.4  (6.1, 10.0)"))
+  # a whole number before the bracket is still padded; NR and - are no number
+  expect_identical(.parts(c("30 (36.6)", "100 (100)")), c(" 30  (36.6)", "100 (100  )"))
+  expect_identical(.parts(c("18.2 (15.2, 19.6)", "NR", "-")), c("18.2 (15.2, 19.6)", "NR", "-"))
 })
