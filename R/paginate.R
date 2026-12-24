@@ -400,6 +400,7 @@
       if (!is.null(g_all)) {
         rest_info <- lapply(g_all$info[c("id", "label", "headers")],
                             function(v) v[-fr])
+        rest_info$inner <- g_all$info$inner[-fr, , drop = FALSE]
         rest_info$mode <- g_all$info$mode
         rest_info$record <- g_all$info$record
         # The rest opens inside a group when a row of the cut group (not
@@ -426,15 +427,26 @@
           x <- x[-drop, , drop = FALSE]
           rest_info <- lapply(rest_info[c("id", "label", "headers")],
                               function(v) v[-drop])
+          rest_info$inner <- g_all$info$inner[-c(fr, last + drop), , drop = FALSE]
           rest_info$mode <- g_all$info$mode
           rest_info$record <- g_all$info$record
         }
         if (inside && as.integer(max_rows) >= 2L && !isTRUE(g_all$info$no_cont)) {
           label <- g_all$info$label[last]
-          x <- add_cont_label(x, label, cont_label, col = g_all$idx %||% 1L)
-          rest_info$id      <- c(gid[last], rest_info$id)
-          rest_info$label   <- c(label, rest_info$label)
-          rest_info$headers <- c(TRUE, rest_info$headers)
+          inner <- .inner_headings(g_all$info, k)
+          inner <- inner[inner <= last]
+          if (as.integer(max_rows) < length(inner) + 2L) inner <- integer(0)
+          for (t in rev(c(label, g_all$info$inner$text[inner]))) {
+            x <- add_cont_label(x, t, cont_label, col = g_all$idx %||% 1L)
+          }
+          add <- 1L + length(inner)
+          rest_info$id      <- c(rep(gid[last], add), rest_info$id)
+          rest_info$label   <- c(rep(label, add), rest_info$label)
+          rest_info$headers <- c(TRUE, rep(FALSE, length(inner)), rest_info$headers)
+          if (!is.null(rest_info$inner)) {
+            rest_info$inner <- rbind(.cont_levels(g_all$info$inner, label, inner),
+                                     rest_info$inner)
+          }
         }
         info_override <- rest_info
       }
@@ -1006,7 +1018,58 @@
     if (isTRUE(is_header[i])) current <- col[i]
     labels[i] <- current
   }
-  list(id = id, label = labels, headers = is_header, mode = mode)
+  list(id = id, label = labels, headers = is_header, mode = mode,
+       inner = if (mode == "indent") .row_levels(col, nonempty, is_header))
+}
+
+# The level of each row of an indented label column, for the headings inside a
+# group (a preferred term between its SOC and its grades, #1260).  Every level
+# is one step of blanks, as stub_cols() and plan_nest() write them; the step is
+# the usual indent of a group's first row.  Blanks a label has of its own, fewer
+# than a step, make no level.  NA for a row without a label: a blank row is no
+# heading and stands under none.  `text` is what a continuation row repeats,
+# `cont` marks those rows.
+.row_levels <- function(col, nonempty, is_header) {
+  rest <- sub(paste0("^[", paste(.GROUP_INDENT_CHARS, collapse = ""), "]+"), "", col)
+  nonempty <- nonempty & nzchar(rest)
+  ind  <- ifelse(nonempty, nchar(col) - nchar(rest), NA_integer_)
+  at   <- which(nonempty)
+  first <- at[-1L][is_header[at[-length(at)]] & !is_header[at[-1L]]]
+  if (!length(first)) return(NULL)
+  step <- sort(ind[first])[(length(first) + 1L) %/% 2L]
+  data.frame(level = ind %/% step, text = col, cont = FALSE, stringsAsFactors = FALSE)
+}
+
+# The headings inside its group that row `k` stands under, outermost first: the
+# nearest row above of a lower level, then that row's, up to the group's own
+# heading, which is not among them.  None in a table of one or two levels, nor
+# in a listing.
+.inner_headings <- function(info, k) {
+  lv <- info$inner$level
+  if (is.null(lv) || isTRUE(info$no_cont) || !is.null(info$record) || is.na(lv[k])) {
+    return(integer(0))
+  }
+  out <- integer(0)
+  cur <- lv[k]
+  i <- k - 1L
+  # (a continuation row is not the group's start: a page without room for all
+  # headings has the outer one alone, and the rows before it still say them)
+  while (cur > 1L && i >= 1L && identical(info$id[i], info$id[k]) &&
+         (!isTRUE(info$headers[i]) || info$inner$cont[i])) {
+    if (!isTRUE(info$headers[i]) && !is.na(lv[i]) && lv[i] < cur) {
+      cur <- lv[i]
+      if (cur > 0L) out <- c(i, out)
+    }
+    i <- i - 1L
+  }
+  out
+}
+
+# The rows of `inner` a page's continuation headings add: the group's own, then
+# those of the headings `at`.
+.cont_levels <- function(inner, label, at) {
+  rbind(data.frame(level = 0L, text = label, cont = TRUE, stringsAsFactors = FALSE),
+        transform(inner[at, ], cont = rep(TRUE, length(at))))
 }
 
 
@@ -1295,9 +1358,18 @@ add_cont_label <- function(data, label, cont_label = " (Cont.)", col = 1L) {
     }
     FALSE
   }
+  # the row that goes on after a cut at `e`: the first that is no separator
+  next_row <- function(e) {
+    k <- e + 1L
+    while (k < nrow(df) && is_gap(k)) k <- k + 1L
+    k
+  }
   result <- list()
   pos <- 1L
   while (pos <= nrow(df)) {
+    # the last of the continuation rows this page opens with
+    top <- pos
+    while (isTRUE(info$inner$cont[top + 1L])) top <- top + 1L
     # The page edges print rows too when they are counted (#362): give this
     # page the budget that is left after them.  The leading edge is settled by
     # `pos`; the trailing one depends on where the cut lands, so take it off
@@ -1366,9 +1438,22 @@ add_cont_label <- function(data, label, cont_label = " (Cont.)", col = 1L) {
             gstart <- end
             while (gstart > pos && !is.na(info$id[gstart - 1L]) &&
                    info$id[gstart - 1L] == end_gid) gstart <- gstart - 1L
-            if (new_end > pos && (new_end - gstart + 1L) >= min_group_rows) {
+            if (new_end > top && (new_end - gstart + 1L) >= min_group_rows) {
               end <- new_end
             }
+          }
+        }
+        # ORPHAN, inside the group: a heading that goes on with fewer than
+        # `min_group_rows` of its rows here moves down too, and then the one it
+        # stands under (#1260).  Not when nothing but headings would be left.
+        if (continues(end)) {
+          inner <- .inner_headings(info, next_row(end))
+          cut <- end
+          for (h in rev(inner[inner <= end])) if (cut - h < min_group_rows) cut <- h - 1L
+          if (cut < end) {
+            whole <- hpos > pos && isTRUE(info$headers[hpos]) && cut - hpos < min_group_rows
+            if (whole) cut <- hpos - 1L
+            if (whole || cut > top) end <- cut
           }
         }
       }
@@ -1399,6 +1484,7 @@ add_cont_label <- function(data, label, cont_label = " (Cont.)", col = 1L) {
         info$id      <- info$id[-(end + 1L)]
         info$label   <- info$label[-(end + 1L)]
         info$headers <- info$headers[-(end + 1L)]
+        info$inner   <- info$inner[-(end + 1L), , drop = FALSE]
       }
     }
 
@@ -1411,17 +1497,32 @@ add_cont_label <- function(data, label, cont_label = " (Cont.)", col = 1L) {
       if (!is.na(end_gid) && !is.na(next_gid) && end_gid == next_gid &&
           continues(end)) {
         label <- info$label[end]
-        cont_row <- df[end + 1L, , drop = FALSE]
+        # the headings inside the group that go on as well, when the page has
+        # room for them all and a row (#1260)
+        inner <- .inner_headings(info, next_row(end))
+        inner <- inner[inner <= end]
+        if (max_rows - isTRUE(edge_first) - isTRUE(edge_end) < length(inner) + 2L) {
+          inner <- integer(0)
+        }
+        n_cont <- 1L + length(inner)
+        cont_row <- df[rep(end + 1L, n_cont), , drop = FALSE]
         # Zero-out every cell, then place the (Cont.) label in cont_col.
         for (j in seq_len(ncol(cont_row))) {
-          cont_row[1L, j] <- if (is.character(df[[j]])) "" else NA
+          cont_row[seq_len(n_cont), j] <- if (is.character(df[[j]])) "" else NA
         }
-        cont_row[1L, cont_col] <- paste0(label, cont_label)
+        cont_row[seq_len(n_cont), cont_col] <-
+          paste0(c(label, info$inner$text[inner]), cont_label)
         df <- rbind(df[1:end, , drop = FALSE], cont_row,
                      df[(end + 1L):nrow(df), , drop = FALSE])
-        info$id      <- append(info$id,      end_gid, after = end)
-        info$label   <- append(info$label,   label,   after = end)
-        info$headers <- append(info$headers, TRUE,    after = end)
+        info$id      <- append(info$id,      rep(end_gid, n_cont), after = end)
+        info$label   <- append(info$label,   rep(label, n_cont),   after = end)
+        info$headers <- append(info$headers, c(TRUE, rep(FALSE, length(inner))), after = end)
+        if (!is.null(info$inner)) {
+          at <- seq_len(nrow(info$inner))
+          info$inner <- rbind(info$inner[at <= end, ],
+                              .cont_levels(info$inner, label, inner),
+                              info$inner[at > end, ])
+        }
       }
     }
     pos <- end + 1L
@@ -1471,7 +1572,8 @@ add_cont_label <- function(data, label, cont_label = " (Cont.)", col = 1L) {
                        label   = info$label[rows],
                        headers = hd,
                        mode    = info$mode,
-                       no_cont = info$no_cont)
+                       no_cont = info$no_cont,
+                       inner   = info$inner[rows, , drop = FALSE])
       sub <- .split_group_force(chunk, sub_info, max_rows,
                                  cont_label, group_idx, min_group_rows)
       names(sub) <- rep(label, length(sub))
@@ -1554,7 +1656,8 @@ add_cont_label <- function(data, label, cont_label = " (Cont.)", col = 1L) {
                        label   = info$label[rows],
                        headers = info$headers[rows],
                        no_cont = info$no_cont,
-                       record  = info$record)
+                       record  = info$record,
+                       inner   = info$inner[rows, , drop = FALSE])
       sub <- .split_group_force(gdf, sub_info, max_rows, cont_label,
                                 group_idx, min_group_rows,
                                 edge_first = edge_first, edge_end = edge_end,
