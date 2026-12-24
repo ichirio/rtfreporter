@@ -4448,6 +4448,10 @@ test_that("FT-PL1256 [FR-PL1031]: {n} in a header cell over several arms stops a
   expect_match(conditionMessage(e), "`{n}` is one column's number", fixed = TRUE)
   expect_match(conditionMessage(e), "covers Placebo, Xanomeline High Dose, Xanomeline Low Dose.", fixed = TRUE)
   expect_match(conditionMessage(e), "Write `{n:sum}` for the number of all of them.", fixed = TRUE)
+  # two keys: a column is said by its levels, not with the separator
+  e <- expect_error(head1(d, c("TRT", "SEX"), "All (N={n})", c("Placebo____F" = 53, "Placebo____M" = 33,
+    "Xanomeline High Dose____F" = 40, "Xanomeline High Dose____M" = 44, "Xanomeline Low Dose____F" = 50, "Xanomeline Low Dose____M" = 34)))
+  expect_match(conditionMessage(e), "covers Placebo / F, Placebo / M,", fixed = TRUE)
   # the way out works
   expect_identical(unname(head1(by_arm, "TRT", "All (N={n:sum})", arms)), "All (N=254)")
   # one cell for each arm over its sexes: the arm's own number
@@ -4477,8 +4481,12 @@ test_that("FT-PL1259 [FR-PL1032]: {n} over a column whose level has no number st
   }
   arms <- c(Placebo = 86, "Drug A" = 84)
   e <- expect_error(heads("{col1} (N={n})", arms))
-  expect_match(conditionMessage(e), "says `{n}` over Placebo____AVAL, which has no number of its own.", fixed = TRUE)
+  expect_match(conditionMessage(e), "says `{n}` over the column AVAL of Placebo, which has no number of its own.", fixed = TRUE)
   expect_match(conditionMessage(e), "Write `{n1}` for the number of Placebo.", fixed = TRUE)
+  # three keys, a number at the second: the levels outer first, that level's token
+  h <- rtf_col_header(c("", "{n}"))
+  expect_error(rtfreporter:::.plan_header_fill(h, c("A____F" = 9), "A____F____CHG", 1L, "____"),
+               "the column CHG of A / F, which has no number of its own.\n  Write `{n2}` for the number of A / F.", fixed = TRUE)
   # the way out works
   expect_identical(heads("{col1} (N={n1})", arms), c("Placebo (N=86)", "Placebo (N=86)", "Drug A (N=84)", "Drug A (N=84)"))
   # the other columns of the level have theirs: one is missing, NA

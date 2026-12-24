@@ -7488,6 +7488,8 @@ plan_n_candidates <- function(.plan) {
     if (is.null(col)) character(0) else
       strsplit(col, sep, fixed = TRUE)[[1L]]
   }
+  # a column as a message says it: its levels, the outer first
+  levels_of <- function(x) gsub(sep, " / ", x, fixed = TRUE)
   # `n` may be one value, a vector named by column, or a NAMED LIST of
   # either -- and then each name is its own token.  That is how a
   # header says both numbers at once: the study total in a spanner
@@ -7653,9 +7655,10 @@ plan_n_candidates <- function(.plan) {
           if (length(i) && !any(lengths(strsplit(names(v), sep, fixed = TRUE)) == kd)) {
             i <- max(i)
             .ard_stop(sprintf(paste0(
-              "`col_header`: the cell %s says `%s` over %s, which has no number of its own.",
+              "`col_header`: the cell %s says `%s` over the column%s %s of %s, which has no number of its own.",
               "\n  Write `{%s%d}` for the number of %s."),
-              sQuote(gsub("\n", " ", tpl, fixed = TRUE)), tk, key, nm, i, up[i]))
+              sQuote(gsub("\n", " ", tpl, fixed = TRUE)), tk, if (length(over) > 1L) "s" else "",
+              pp[kd], levels_of(up[kd - 1L]), nm, i, levels_of(up[i])))
           }
         }
         # a cell over several columns of no one group has no number of its
@@ -7666,7 +7669,7 @@ plan_n_candidates <- function(.plan) {
             "`col_header`: `%s` is one column's number; the cell %s covers %s.",
             "\n  Write `{%s:sum}` for the number of all of them."),
             tk, sQuote(gsub("\n", " ", tpl, fixed = TRUE)),
-            paste(over, collapse = ", "), nm))
+            paste(levels_of(over), collapse = ", "), nm))
         }
         out <- gsub(tk, say(val, nm), out, fixed = TRUE)
       }
