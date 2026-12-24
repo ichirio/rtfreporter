@@ -2490,18 +2490,15 @@ test_that("plan_col_header(lines = ): the header a row at a time, the cells' dat
   expect_identical(got, want)
   # one span for every cell: "each", the default
   each <- data.frame(line = c(1, 1, 2, 2), cols = c("row_label", ".values"),
-                     span = "each", text = c("", "{col}", "Characteristic", "(N={n})"))
-  # ("(N={n})" under a column whose count the ARD does not give prints NA,
-  # and says so)
-  expect_warning(
-    expect_warning(
-      expect_identical(
-        pages(base |> plan_col_header(lines = list(c(row_label = "", .values = "{col}"),
-                                                   c(row_label = "Characteristic",
-                                                     .values = "(N={n})")))),
-        pages(base |> plan_col_header(header = each))),
-      "could not be read"),
-    "could not be read")
+                     span = "each", text = c("", "{col}", "Characteristic", "(N={n1})"))
+  expect_identical(
+    pages(base |> plan_col_header(lines = list(c(row_label = "", .values = "{col}"),
+                                               c(row_label = "Characteristic",
+                                                 .values = "(N={n1})")))),
+    pages(base |> plan_col_header(header = each)))
+  # (the ARD gives the arms' counts alone: "(N={n})" stops both ways, #1259)
+  expect_error(pages(base |> plan_col_header(lines = list(c(row_label = "", .values = "(N={n})")))),
+               "Write `{n1}`", fixed = TRUE)
   # what it is, and is not
   expect_error(plan_col_header(base, header = each, lines = list(c(a = "x"))),
                "once, as `header` or as `lines`")
