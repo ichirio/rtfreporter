@@ -3561,7 +3561,8 @@ plan_blanks <- function(.plan, where = NULL, first = NULL, last = NULL,
 #'   next page; a cut inside a group is pulled back so at least this many of
 #'   its rows go on to the next page.
 #' @param cont_label The text added to a group's heading on the page it is
-#'   continued on, `as_rtftables(cont_label = )`.
+#'   continued on, `as_rtftables(cont_label = )`; in an indented table of three
+#'   or more levels also to the headings inside the group that go on.
 #' @param page_by The column(s) whose value partitions the body **first**,
 #'   each value a page named after it, `as_rtftables(page_by = )`; the
 #'   settings above then apply within one partition.  The BY column is
