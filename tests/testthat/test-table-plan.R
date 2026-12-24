@@ -1857,12 +1857,12 @@ test_that("{n:sum} with a column missing is NA, not a smaller total", {
   h <- rtf_col_header(list(col_cell(1, ""), col_cell(c(2, 3), "{n:sum}")))
   expect_warning(out <- f(h, c(A = 10), c("A", "B"), 1L), "printed as NA")
   expect_identical(out[[1L]][[2L]]$label, "NA")
-  # a spanner over some columns that share no level is not the total
+  # a spanner over some columns that share no level is not the total: it stops
   v <- structure(c(A = 10, B = 20, C = 30), total = 60)
-  h <- rtf_col_header(list(col_cell(1, ""), col_cell(c(2, 3), "{n}"),
-                           col_cell(c(2, 4), "{n}")))
-  out <- suppressWarnings(f(h, v, c("A", "B", "C"), 1L))
-  expect_identical(vapply(out[[1L]], `[[`, "", "label"), c("", "NA", "60"))
+  h <- rtf_col_header(list(col_cell(1, ""), col_cell(c(2, 3), "{n}")))
+  expect_error(f(h, v, c("A", "B", "C"), 1L), "{n:sum}", fixed = TRUE)
+  h <- rtf_col_header(list(col_cell(1, ""), col_cell(c(2, 4), "{n}")))
+  expect_identical(vapply(f(h, v, c("A", "B", "C"), 1L)[[1L]], `[[`, "", "label"), c("", "60"))
 })
 
 test_that("the key tabulated on its own states the table's total", {
@@ -4395,4 +4395,65 @@ test_that("FT-PL1254 [FR-PL1029]: {n:sum} of a cell on a plain line over one col
                               sprintf("OLD=%d", nv[["Xanomeline High Dose____OLD"]]), sprintf("YOUNG=%d", nv[["Xanomeline High Dose____YOUNG"]])))
   # a plain cell over one column on a line of its own
   expect_true(sprintf("P=%d", nv[["Placebo____OLD"]]) %in% lab(2L))
+})
+
+# a header cell that spans the innermost key over one column has no number of
+# its own: not the outer group's (#1252: Placebo's women said the arm's 86)
+test_that("FT-PL1252 [FR-PL1030]: {n} of a cell that spans a key is that key's number or NA with the warning, never a group's further out", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  d <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  d <- d[!is.na(d$SEX), ]
+  heads <- function(values) {
+    cells <- data.frame(line = c(1, 1, 2, 2), cols = c("row_label", ".values"), span = c(NA, "TRT", NA, "SEX"),
+                        text = c("", "{col1} (N={n})", "", "{col2} (N={n})"))
+    out <- table_plan(d, cols = c("TRT", "SEX"), rows = c(group = "variable")) |>
+      plan_cells(notes = FALSE) |> plan_cells("{n}") |>
+      plan_stub(name = "row_label", before = TRUE) |>
+      plan_col_header(header = cells, values = values) |>
+      plan_apply() |> suppressMessages()
+    lapply(out[[1L]]$col_header, function(l)
+      vapply(l, function(z) as.character(if (is.list(z)) z$label else z), "")[-1L])
+  }
+  arms <- c("Placebo" = 86, "Xanomeline High Dose" = 84, "Xanomeline Low Dose" = 84)
+  own <- c("Placebo____F" = 53, "Placebo____M" = 33, "Xanomeline High Dose____F" = 40,
+           "Xanomeline High Dose____M" = 44, "Xanomeline Low Dose____F" = 50)
+  # no number for the men of the low dose: NA, the other cells their own
+  expect_warning(h <- heads(c(arms, own)), "{n} over 'Xanomeline Low Dose____M'", fixed = TRUE)
+  expect_identical(unname(h[[1L]]), sprintf("%s (N=%d)", names(arms), c(86L, 84L, 84L)))
+  expect_identical(unname(h[[2L]]), c("F (N=53)", "M (N=33)", "F (N=40)", "M (N=44)", "F (N=50)", "M (N=NA)"))
+})
+
+# {n} is one column's number: a cell over several arms says how to write their sum (#1256)
+test_that("FT-PL1256 [FR-PL1031]: {n} in a header cell over several arms stops and names {n:sum}; a group's own cell, a stated total and a missing N go on", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  d <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  d <- d[!is.na(d$SEX), ]
+  arms <- c("Placebo" = 86, "Xanomeline High Dose" = 84, "Xanomeline Low Dose" = 84)
+  by_arm <- suppressMessages(normalize_ard(cards::ard_tabulate(adsl, by = TRT, variables = AGEGR1)))
+  head1 <- function(data, cols, text, values, span = NA) {
+    out <- table_plan(data, cols = cols, rows = c(group = "variable")) |>
+      plan_cells(notes = FALSE) |> plan_cells("{n}") |>
+      plan_stub(name = "row_label", before = TRUE) |>
+      plan_col_header(header = data.frame(line = 1, cols = c("row_label", ".values"), span = c(NA, span), text = c("", text)),
+                      values = values) |>
+      plan_apply() |> suppressMessages()
+    vapply(out[[1L]]$col_header[[1L]], function(z) as.character(if (is.list(z)) z$label else z), "")[-1L]
+  }
+  e <- expect_error(head1(by_arm, "TRT", "{col}\n(N={n})\nn (%)", arms))
+  expect_match(conditionMessage(e), "`{n}` is one column's number", fixed = TRUE)
+  expect_match(conditionMessage(e), "covers Placebo, Xanomeline High Dose, Xanomeline Low Dose.", fixed = TRUE)
+  expect_match(conditionMessage(e), "Write `{n:sum}` for the number of all of them.", fixed = TRUE)
+  # the way out works
+  expect_identical(unname(head1(by_arm, "TRT", "All (N={n:sum})", arms)), "All (N=254)")
+  # one cell for each arm over its sexes: the arm's own number
+  expect_identical(unname(head1(d, c("TRT", "SEX"), "{col1} (N={n})", arms, span = "TRT")), sprintf("%s (N=%d)", names(arms), c(86L, 84L, 84L)))
+  # an arm without a number: no sum either, NA with the warning that says why
+  expect_warning(x <- head1(by_arm, "TRT", "All (N={n})", arms[1:2]), "could not be read", fixed = TRUE)
+  expect_identical(unname(x), "All (N=NA)")
 })
