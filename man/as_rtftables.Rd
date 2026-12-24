@@ -393,7 +393,10 @@ of blank rows alone.}
 \describe{
 \item{\code{FALSE}}{(default) none.}
 \item{\code{TRUE}}{the built-in cell format \code{"count_pct"}, which realigns
-\code{"n (xx.x)"} count/percent cells to a uniform width.}
+\code{"n (xx.x)"} count/percent cells to a uniform width.  A \code{0} alone
+in such a column is a count too and stands under them, as
+\code{"0 (0.0)"} does; another whole number is a row of its own (an
+\code{n}) and is left as it is, as other text is.}
 \item{a name or a function}{The \strong{name of any built-in}
 (\code{"count_paren"}, \code{"value_paren"}, \code{"right_align"}, ... -- the
 \code{fmt_} prefix is optional) or a function of your own, in which case
