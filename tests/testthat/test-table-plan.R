@@ -3245,6 +3245,96 @@ test_that("plan_total() reads the body's analyses only: a test is no Total and l
                    tab_of(body))
 })
 
+# `variable` across the columns (#1268): value (AVAL) and change (CHG) side by side, by
+# parameter and visit; fictional numbers
+cmp_var_ard <- function(...) {
+  rec <- function(trt, param, visit, var, stat, value, ctx = "summary") {
+    data.frame(group1 = "TRT", group1_level = I(list(trt)), group2 = "PARAM", group2_level = I(list(param)),
+               group3 = "VISIT", group3_level = I(list(visit)), variable = var, context = ctx,
+               stat_name = stat, stat_label = stat, stat = I(list(value)))
+  }
+  body <- NULL
+  k <- 0
+  for (p in c("ALT", "HGB")) for (v in c("Week 2", "Week 3")) for (t in c("Drug A", "Placebo")) {
+    k <- k + 1
+    body <- rbind(body, rec(t, p, v, "AVAL", "N", 30 + k), rec(t, p, v, "AVAL", "mean", 50 + k),
+                  rec(t, p, v, "CHG", "mean", k))
+  }
+  test <- function(var, param, visit, est, lo, hi) {
+    do.call(rbind, Map(function(s, x) rec(NA, param, visit, var, s, x, "stats_t_test"),
+                       c("estimate", "conf.low", "conf.high"), c(est, lo, hi)))
+  }
+  a <- rbind(body, do.call(rbind, lapply(list(...), function(x) do.call(test, x))))
+  row.names(a) <- NULL
+  a
+}
+cmp_var_plan <- function(ard, compare, cells = c("n" = "{N}", "Mean" = "{mean:.1f}")) {
+  p <- table_plan(normalize_ard(ard), cols = c("TRT", "variable"), rows = c(param = "PARAM", visit = "VISIT"),
+                  label = if (is.null(names(cells))) NA else ".label")
+  plan_compare(plan_cells(p, cells, notes = FALSE), diff = compare)
+}
+cmp_var_tab <- function(...) {
+  t <- suppressMessages(plan_apply(cmp_var_plan(...), "table"))
+  as.data.frame(if (is.data.frame(t)) t else t[[1L]])
+}
+cmp_var_ci <- "{estimate:.1f} ({conf.low:.1f}, {conf.high:.1f})"
+
+test_that("FT-PL1268-1 [FR-PL1035]: plan_compare() with `variable` as a column key: the difference stands at its parameter and visit (#1268)", {
+  ard <- cmp_var_ard(list("CHG", "ALT", "Week 3", 29, 8.2, 49.8), list("CHG", "ALT", "Week 2", 28.2, 12.7, 43.7),
+                     list("CHG", "HGB", "Week 2", 3.1, 0.6, 5.7), list("CHG", "HGB", "Week 3", 6.9, 4.4, 9.4))
+  # a value column and a change column a group, the difference on the right, a line a visit
+  expect_no_warning(x <- cmp_var_tab(ard, cmp_var_ci, cells = "{mean:.1f}"))
+  expect_identical(names(x)[7L], "diff")
+  expect_identical(paste(x$param, x$visit, x$diff),
+                   c("ALT Week 2 28.2 (12.7, 43.7)", "ALT Week 3 29.0 (8.2, 49.8)", "HGB Week 2 3.1 (0.6, 5.7)", "HGB Week 3 6.9 (4.4, 9.4)"))
+  # several lines a visit: a plain template on the first; cell_rows() on the lines it names
+  y <- cmp_var_tab(ard, "{estimate:.1f}")
+  expect_identical(y$diff[y$param == "ALT"], c("28.2", NA, "29.0", NA))
+  z <- cmp_var_tab(ard, cell_rows(Mean = "{estimate:.1f}", n = "({conf.low:.1f}, {conf.high:.1f})"))
+  expect_identical(z$diff[z$param == "HGB" & z$visit == "Week 3"], c("(4.4, 9.4)", "6.9"))
+  expect_identical(z$label[1:2], c("n", "Mean"))
+  # a page a parameter: each keeps its own differences, on their rows
+  pages <- suppressMessages(plan_apply(plan_paginate_rows(cmp_var_plan(ard, cell_rows(Mean = cmp_var_ci)), page_by = "param"), "pages"))
+  got <- lapply(pages, function(p) unlist(lapply(p$data, function(col) grep("^[0-9.]+ \\(", as.character(col), value = TRUE)), use.names = FALSE))
+  expect_identical(got[[1L]], c("28.2 (12.7, 43.7)", "29.0 (8.2, 49.8)"))
+  expect_identical(got[[2L]], c("3.1 (0.6, 5.7)", "6.9 (4.4, 9.4)"))
+})
+
+test_that("FT-PL1268-2 [FR-PL1034 FR-PL1035]: value and change both with a difference: the value's stays, a warning names the change's (#1268)", {
+  ard <- cmp_var_ard(list("CHG", "ALT", "Week 2", 28.2, 12.7, 43.7), list("AVAL", "ALT", "Week 2", 9, 1, 17))
+  w <- capture_warnings(x <- cmp_var_tab(ard, "{estimate:.1f}", cells = "{mean:.1f}"))
+  expect_length(w, 1L)
+  expect_match(w, "'CHG': the column 'diff' has another comparison on its row, which stays", fixed = TRUE)
+  expect_identical(x$diff, c("9.0", NA, NA, NA))
+  # the body is the table without a comparison
+  b <- as.data.frame(suppressMessages(plan_apply(table_plan(normalize_ard(cmp_var_ard()), cols = c("TRT", "variable"),
+    rows = c(param = "PARAM", visit = "VISIT"), label = NA) |> plan_cells("{mean:.1f}", notes = FALSE), "table")))
+  expect_identical(x[names(b)], b)
+})
+
+test_that("FT-PL1268-3 [FR-PL1034]: a comparison without the row's keys, or for a line that is not there: a warning says which (#1268)", {
+  ard <- cmp_var_ard(list("CHG", "ALT", NA, 28.2, 12.7, 43.7))
+  w <- capture_warnings(x <- cmp_var_tab(ard, "{estimate:.1f}", cells = "{mean:.1f}"))
+  expect_length(w, 1L)
+  expect_match(w, "'CHG': no row has its keys (param, visit)", fixed = TRUE)
+  expect_true(all(is.na(x$diff)))
+  w <- capture_warnings(cmp_var_tab(cmp_var_ard(list("CHG", "ALT", "Week 2", 28.2, 12.7, 43.7)), cell_rows(Median = "{estimate:.1f}")))
+  expect_length(w, 1L)
+  expect_match(w, "'CHG': no row of its keys has the label 'Median' that cell_rows() names", fixed = TRUE)
+})
+
+test_that("FT-PL1268-4 [FR-PL1035]: a comparison printed before #1268 is as it was: on its variable's row, in every layout", {
+  # the value's difference, `variable` across: placed in 0.9.0 too
+  one <- cmp_var_tab(cmp_var_ard(list("AVAL", "ALT", "Week 2", 9, 1, 17)), "{estimate:.1f}", cells = "{mean:.1f}")
+  expect_identical(one$diff, c("9.0", NA, NA, NA))
+  # `variable` down the rows
+  p <- table_plan(normalize_ard(cmp_var_ard(list("CHG", "ALT", "Week 2", 28.2, 12.7, 43.7))), cols = "TRT",
+                  rows = c(param = "PARAM", visit = "VISIT", var = "variable"), label = NA) |>
+    plan_cells("{mean:.1f}", notes = FALSE) |> plan_compare(diff = "{estimate:.1f}")
+  expect_no_warning(y <- as.data.frame(suppressMessages(plan_apply(p, "table"))))
+  expect_identical(which(!is.na(y$diff)), which(y$param == "ALT" & y$visit == "Week 2" & y$var == "CHG"))
+})
+
 test_that("plan_compare(): what a table does not use -- other statistics, a second test, overall rows (#625)", {
   skip_if_not_installed("cards")
   skip_if_not_installed("cardx")

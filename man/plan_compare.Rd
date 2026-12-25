@@ -59,6 +59,23 @@ table is sorted.  Nothing is computed; the numbers are the ARD's.
 A later \code{plan_compare()} replaces the earlier one as a whole: the last call
 says every comparison column.
 }
+\section{Which row a comparison stands on}{
+
+On the row of its variable and of the row keys it has.  With \code{variable}
+among the \strong{column keys} (value and change side by side) a row is no one
+variable's: a comparison then stands on the row of its row keys (the
+parameter, the visit), and only in a cell no other comparison has.
+\itemize{
+\item \strong{Several lines a row block} (n, Mean, Median): a plain template goes
+on the first line; \code{cell_rows()} names the lines, \code{cell_rows(Mean = , Median = )}
+puts each text on its own.
+\item \strong{Several blocks a page, or a block over two pages}: the comparison is
+placed before the table is cut into pages, and moves with its row.
+\item A comparison that lacks one of the row keys, names a line the table does not
+have, or finds its cell taken is not in the table: a warning names it and why.
+}
+}
+
 \section{Package versions}{
 
 The difference of event rates between two arms of a hierarchical ARD
