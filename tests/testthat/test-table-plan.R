@@ -3247,25 +3247,26 @@ test_that("plan_total() reads the body's analyses only: a test is no Total and l
 
 test_that("FT-PL1268 [FR-PL1034]: plan_compare() with `variable` as a column key: the comparison is in no row, and a warning says so (#1268)", {
   rec <- function(trt, var, stat, value, ctx = "summary") {
-    data.frame(group1 = "TRT", group1_level = I(list(trt)), variable = var, context = ctx,
-               stat_name = stat, stat_label = stat, stat = I(list(value)))
+    data.frame(group1 = "TRT", group1_level = I(list(trt)), group2 = "PARAM", group2_level = I(list("ALT")),
+               variable = var, context = ctx, stat_name = stat, stat_label = stat,
+               stat = I(list(value)))
   }
   ard <- rbind(rec("A", "AVAL", "mean", 10), rec("B", "AVAL", "mean", 12), rec("A", "CHG", "mean", 1), rec("B", "CHG", "mean", 3),
                rec(NA, "CHG", "estimate", 2, ctx = "stats_t_test"))
-  tab <- function(cols, rows = NULL) {
+  tab <- function(cols, rows) {
     p <- table_plan(normalize_ard(ard), cols = cols, rows = rows, label = NA) |>
       plan_cells("{mean:.0f}", notes = FALSE) |>
       plan_compare(diff = "{estimate:.1f}")
     t <- plan_apply(p, "table")
     as.data.frame(if (is.data.frame(t)) t else t[[1L]])
   }
-  w <- capture_warnings(x <- suppressMessages(tab(c("TRT", "variable"))))
+  w <- capture_warnings(x <- suppressMessages(tab(c("TRT", "variable"), c(param = "PARAM"))))
   expect_length(w, 1L)
   expect_match(w, "plan_compare(): the comparison of 'CHG' is not in the table, and the column 'diff' stays empty", fixed = TRUE)
   expect_match(w, "`variable` as a column key", fixed = TRUE)
-  expect_identical(ncol(x), 5L)
+  expect_identical(names(x), c("param", "A____AVAL", "A____CHG", "B____AVAL", "B____CHG", "diff"))
   # the same records with `variable` down the rows: the difference stands there, no warning
-  expect_no_warning(y <- suppressMessages(tab("TRT", c(var = "variable"))))
+  expect_no_warning(y <- suppressMessages(tab("TRT", c(param = "PARAM", var = "variable"))))
   expect_identical(y$diff[y$var == "CHG"], "2.0")
 })
 
