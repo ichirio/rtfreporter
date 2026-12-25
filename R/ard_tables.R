@@ -3481,19 +3481,15 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
                                  across = length(rowrefs) > 0L && "variable" %in% as.character(unlist(cols, use.names = FALSE)))
     out <- placed$out
     ignored <- .ard_ignored_bind(ignored, placed$ignored)
-    # `variable` across the columns: no row is a variable's, so no comparison
-    # record finds its row and every column of theirs is empty (#1268)
-    lost <- as.character(placed$ignored$variable)
-    if (length(lost) && "variable" %in% as.character(unlist(cols, use.names = FALSE))) {
-      warning(sprintf(paste0(
-        "plan_compare(): the comparison%s of %s %s not in the table, and the column%s %s ",
-        "stay%s empty there:\n  a comparison stands on the row of its variable, and this table has ",
-        "`variable` as a column key.\n  Take `variable` out of `cols` (a row block a variable), or give the ",
-        "values one `variable`\n  and tell them apart in `cols` by a key column of your own."),
-        if (length(unique(lost)) > 1L) "s" else "", paste(sQuote(unique(lost), FALSE), collapse = ", "),
-        if (length(unique(lost)) > 1L) "are" else "is",
-        if (length(compare$cols) > 1L) "s" else "", paste(sQuote(names(compare$cols), FALSE), collapse = ", "),
-        if (length(compare$cols) > 1L) "" else "s"), call. = FALSE)
+    # `variable` across the columns: a comparison that stands in no row, or
+    # whose cell is another's, is said with its reason (#1268)
+    if (length(placed$lost)) {
+      warning(paste0(
+        "plan_compare(): `variable` is a column key of this table, and not every comparison is in it:\n",
+        paste0("  - ", placed$lost, "\n", collapse = ""),
+        "  A row takes one comparison a column, by its row keys.  Take `variable` out of `cols` (a row\n",
+        "  block a variable), or give the values one `variable` and tell them apart in `cols` by a key\n",
+        "  column of your own."), call. = FALSE)
     }
   } else if (!is.null(compare)) {
     # no comparison record: the columns plan_compare() names, empty, as on
@@ -3738,6 +3734,8 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
     }
     cand
   }
+  lost <- character()
+  say <- function(sub, ...) if (across) lost <<- unique(c(lost, paste0(sQuote(sub$variable[1L], FALSE), ": ", ...)))
   sets <- split(seq_len(nrow(cmp)), factor(gid, levels = unique(gid)))
   # `variable` across the columns: a row is no one variable's, so a comparison whose
   # variable has no row of its own stands on the row of its keys, after the others and
@@ -3755,7 +3753,11 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
       at_lv <- cand & as.character(out[[label_out]]) %in% sub$.label[1L]
       if (any(at_lv)) cand <- at_lv
     }
-    if (!any(cand)) { unused[ii] <- TRUE; next }
+    if (!any(cand)) {
+      unused[ii] <- TRUE
+      say(sub, "no row has its keys (", paste(vapply(rowrefs, function(r) r$out, ""), collapse = ", "), ")")
+      next
+    }
     took <- FALSE
     for (nm in names(spec$cols)) {
       entry <- .ard_lookup_cells(spec$cols[[nm]], sub$variable[1L], sub$context[1L],
@@ -3772,12 +3774,18 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
         if (!is.null(labs) && nzchar(labs[j]) && !is.null(label_out)) {
           at <- cand & as.character(out[[label_out]]) %in% labs[j]
         }
-        if (!any(at)) next
+        if (!any(at)) {
+          if (by_keys[k]) say(sub, "no row of its keys has the label ", sQuote(labs[j], FALSE), " that cell_rows() names")
+          next
+        }
         row <- which(at)[1L]
         v <- .ard_chain_pick(entry$chains[[j]], sub, rounding)$v
         if (is.na(v)) next
         old <- vals[row, cn]
-        if (!is.na(old) && by_keys[k]) next
+        if (!is.na(old) && by_keys[k]) {
+          say(sub, "the column ", sQuote(cn, FALSE), " has another comparison on its row, which stays")
+          next
+        }
         if (!is.na(old) && !identical(old, v)) {
           .ard_stop(sprintf(paste0(
             "plan_compare(): two comparison records of %s reach the column '%s' ",
@@ -3792,7 +3800,7 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
   }
   vals[is.na(vals)] <- na
   vdf <- as.data.frame(vals, stringsAsFactors = FALSE, check.names = FALSE)
-  list(out = .ard_compare_bind(out, vdf, spec, n_id),
+  list(out = .ard_compare_bind(out, vdf, spec, n_id), lost = lost,
        ignored = .ard_tally(cmp[unused, , drop = FALSE],
                             "a comparison record no row or column takes"))
 }
