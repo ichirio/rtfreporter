@@ -84,6 +84,9 @@ test_that("FT-FM5715 [FR-FM262]: an NE that a closing bracket follows at once ta
                    c("18.2 (15.2, 19.6)", "NE   (NE  , NE)  ", " 8.4  (6.1, 10.0)"))
   expect_identical(.parts(c("18.2 (15.2, 19.6)", "18.2 (NE, 19.6)", "8.4 (6.1, 10.0)")),
                    c("18.2 (15.2, 19.6)", "18.2 (NE  , 19.6)", " 8.4  (6.1, 10.0)"))
+  # such an NE is no part of the slot's width: the numbers' rows stand as without it
+  a <- c("1.0 (2.0, 3.0)", "25.0 (14.5, 9.0)")
+  expect_identical(.parts(c(a, "5.0 (4.0, NE)"))[1:2], .parts(a))
   # a whole number before the bracket is still padded; NR and - are no number
   expect_identical(.parts(c("30 (36.6)", "100 (100)")), c(" 30  (36.6)", "100 (100  )"))
   expect_identical(.parts(c("18.2 (15.2, 19.6)", "NR", "-")), c("18.2 (15.2, 19.6)", "NR", "-"))

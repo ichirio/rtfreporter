@@ -22,9 +22,10 @@
 #'   number with fewer decimals than the others is padded after it, so
 #'   `"(<1%)"` and `"(100)"` have their units digit under the units digit of
 #'   `"(42.5%)"` and `"(36.6)"`, and the `)` still lines up.  An `NE` that a
-#'   closing bracket follows at once is the exception: it takes no padding, the
-#'   bracket stands right after it (`"(11.9, NE)"`), and the numbers' rows line
-#'   up among themselves.
+#'   closing bracket follows at once is the exception: it is no part of its slot's
+#'   width and takes no padding, it starts where the slot starts and the bracket
+#'   stands right after it (`"(11.9, NE)"`); the numbers' rows line up among
+#'   themselves.
 #' * **Across forms** the units digit of every cell's first number is in one
 #'   column, whatever is written before it on the same line (`"("`, `"<"`,
 #'   `"-"`), so a bare `"0"`, an `"NE"`, a count and an estimate share it.
@@ -92,14 +93,16 @@ fmt_parts <- function(x, nbsp = "\u00a0", na = "") {
     ip   <- sub("\\..*$", "", tm)                          # integer part
     fp   <- substring(tm, nchar(ip) + 1L)                  # "." and decimals
     ip   <- matrix(ip, ncol = k); fp <- matrix(fp, ncol = k)
-    wi   <- apply(nchar(ip), 2L, max)
-    wf   <- apply(nchar(fp), 2L, max)
+    # (an NE that a closing bracket follows at once is no part of its slot's width:
+    # it starts where the slot starts and takes no padding, "(11.9, NE)")
+    shut <- tm == "NE" & matrix(grepl("^[])]", txt[-1L]), nrow(tm), k, byrow = TRUE)
+    wi   <- vapply(seq_len(k), function(j) max(0L, nchar(ip[!shut[, j], j])), 0L)
+    wf   <- vapply(seq_len(k), function(j) max(0L, nchar(fp[!shut[, j], j])), 0L)
     for (r in seq_along(i)) {
       s <- txt[1L]
       for (j in seq_len(k)) {
-        # (an NE that a closing bracket follows at once takes no padding: "(11.9, NE)")
-        pad <- if (tm[r, j] == "NE" && grepl("^[])]", txt[j + 1L])) fp[r, j] else .pad_right(fp[r, j], wf[j])
-        s <- paste0(s, .pad_left(ip[r, j], wi[j]), pad, txt[j + 1L])
+        s <- if (shut[r, j]) paste0(s, ip[r, j], txt[j + 1L]) else
+          paste0(s, .pad_left(ip[r, j], wi[j]), .pad_right(fp[r, j], wf[j]), txt[j + 1L])
       }
       out[i[r]] <- gsub("\\(( +)", "\\1(", s)
     }
