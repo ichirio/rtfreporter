@@ -3260,11 +3260,17 @@ test_that("FT-PL1268 [FR-PL1034]: plan_compare() with `variable` as a column key
     t <- plan_apply(p, "table")
     as.data.frame(if (is.data.frame(t)) t else t[[1L]])
   }
+  # on the row of its keys
+  expect_no_warning(x <- suppressMessages(tab(c("TRT", "variable"), c(param = "PARAM"))))
+  expect_identical(x$diff, "2.0")
+  # the comparison has no value of the row key: in no row
+  ard$group2_level[nrow(ard)] <- list(NA)
   w <- capture_warnings(x <- suppressMessages(tab(c("TRT", "variable"), c(param = "PARAM"))))
   expect_length(w, 1L)
   expect_match(w, "plan_compare(): the comparison of 'CHG' is not in the table, and the column 'diff' stays empty", fixed = TRUE)
   expect_match(w, "`variable` as a column key", fixed = TRUE)
   expect_identical(names(x), c("param", "A____AVAL", "A____CHG", "B____AVAL", "B____CHG", "diff"))
+  ard$group2_level[nrow(ard)] <- list("ALT")
   # the same records with `variable` down the rows: the difference stands there, no warning
   expect_no_warning(y <- suppressMessages(tab("TRT", c(param = "PARAM", var = "variable"))))
   expect_identical(y$diff[y$var == "CHG"], "2.0")

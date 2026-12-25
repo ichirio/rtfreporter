@@ -3477,7 +3477,8 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
     out$.cmp_rid <- NULL
     placed <- .ard_compare_place(out, base, ord_rid, cmp_d, compare, rowrefs,
                                  labref, label_out, recode, rounding, na, sep,
-                                 n_id = length(id_cols))
+                                 n_id = length(id_cols),
+                                 across = length(rowrefs) > 0L && "variable" %in% as.character(unlist(cols, use.names = FALSE)))
     out <- placed$out
     ignored <- .ard_ignored_bind(ignored, placed$ignored)
     # `variable` across the columns: no row is a variable's, so no comparison
@@ -3695,7 +3696,7 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
 }
 
 .ard_compare_place <- function(out, base, ord_rid, cmp, spec, rowrefs, labref,
-                               label_out, recode, rounding, na, sep, n_id) {
+                               label_out, recode, rounding, na, sep, n_id, across = FALSE) {
   bi <- match(ord_rid, base$.rid)
   rowvar <- as.character(base$.var[bi])
   byv <- if (!is.null(spec$by)) {
@@ -3729,14 +3730,27 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
                                  function(k) as.character(cmp[[k]])),
                           list(byv), list(sep = "\r")))
   unused <- rep(FALSE, nrow(cmp))
-  for (ii in split(seq_len(nrow(cmp)), factor(gid, levels = unique(gid)))) {
-    sub <- cmp[ii, , drop = FALSE]
-    cand <- !is.na(rowvar) & rowvar == sub$variable[1L]
+  on_keys <- function(sub, cand) {
     for (r in rowrefs) {
       if (!r$ref %in% names(sub) || is.na(sub[[r$ref]][1L])) next
       want <- recode(sub[[r$ref]][1L], r$ref, r$out)
       cand <- cand & as.character(out[[r$out]]) %in% want
     }
+    cand
+  }
+  sets <- split(seq_len(nrow(cmp)), factor(gid, levels = unique(gid)))
+  # `variable` across the columns: a row is no one variable's, so a comparison whose
+  # variable has no row of its own stands on the row of its keys, after the others and
+  # only in a cell they left empty (#1268)
+  by_keys <- across & vapply(sets, function(ii) {
+    sub <- cmp[ii[1L], , drop = FALSE]
+    all(vapply(rowrefs, function(r) r$ref %in% names(sub) && !is.na(sub[[r$ref]][1L]), NA)) &&
+      !any(on_keys(sub, !is.na(rowvar) & rowvar == sub$variable))
+  }, NA)
+  for (k in c(which(!by_keys), which(by_keys))) {
+    ii <- sets[[k]]
+    sub <- cmp[ii, , drop = FALSE]
+    cand <- on_keys(sub, if (by_keys[k]) rep(TRUE, length(rowvar)) else !is.na(rowvar) & rowvar == sub$variable[1L])
     if (!is.null(label_out) && ".label" %in% names(sub) && !is.na(sub$.label[1L])) {
       at_lv <- cand & as.character(out[[label_out]]) %in% sub$.label[1L]
       if (any(at_lv)) cand <- at_lv
@@ -3763,6 +3777,7 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
         v <- .ard_chain_pick(entry$chains[[j]], sub, rounding)$v
         if (is.na(v)) next
         old <- vals[row, cn]
+        if (!is.na(old) && by_keys[k]) next
         if (!is.na(old) && !identical(old, v)) {
           .ard_stop(sprintf(paste0(
             "plan_compare(): two comparison records of %s reach the column '%s' ",
