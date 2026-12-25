@@ -3480,6 +3480,20 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
                                  n_id = length(id_cols))
     out <- placed$out
     ignored <- .ard_ignored_bind(ignored, placed$ignored)
+    # `variable` across the columns: no row is a variable's, so no comparison
+    # record finds its row and every column of theirs is empty (#1268)
+    lost <- as.character(placed$ignored$variable)
+    if (length(lost) && "variable" %in% as.character(unlist(cols, use.names = FALSE))) {
+      warning(sprintf(paste0(
+        "plan_compare(): the comparison%s of %s %s not in the table, and the column%s %s ",
+        "stay%s empty there:\n  a comparison stands on the row of its variable, and this table has ",
+        "`variable` as a column key.\n  Take `variable` out of `cols` (a row block a variable), or give the ",
+        "values one `variable`\n  and tell them apart in `cols` by a key column of your own."),
+        if (length(unique(lost)) > 1L) "s" else "", paste(sQuote(unique(lost), FALSE), collapse = ", "),
+        if (length(unique(lost)) > 1L) "are" else "is",
+        if (length(compare$cols) > 1L) "s" else "", paste(sQuote(names(compare$cols), FALSE), collapse = ", "),
+        if (length(compare$cols) > 1L) "" else "s"), call. = FALSE)
+    }
   } else if (!is.null(compare)) {
     # no comparison record: the columns plan_compare() names, empty, as on
     # a table of no row (#1181), so a header over them resolves
