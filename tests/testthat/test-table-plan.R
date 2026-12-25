@@ -3300,7 +3300,7 @@ test_that("FT-PL1268-1 [FR-PL1035]: plan_compare() with `variable` as a column k
   expect_identical(got[[2L]], c("3.1 (0.6, 5.7)", "6.9 (4.4, 9.4)"))
 })
 
-test_that("FT-PL1268-2 [FR-PL1034, FR-PL1035]: value and change both with a difference: the value's stays, a warning names the change's (#1268)", {
+test_that("FT-PL1268-2 [FR-PL1034 FR-PL1035]: value and change both with a difference: the value's stays, a warning names the change's (#1268)", {
   ard <- cmp_var_ard(list("CHG", "ALT", "Week 2", 28.2, 12.7, 43.7), list("AVAL", "ALT", "Week 2", 9, 1, 17))
   w <- capture_warnings(x <- cmp_var_tab(ard, "{estimate:.1f}", cells = "{mean:.1f}"))
   expect_length(w, 1L)
