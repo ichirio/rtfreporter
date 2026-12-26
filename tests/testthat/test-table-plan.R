@@ -4593,3 +4593,58 @@ test_that("FT-PL1259 [FR-PL1032]: {n} over a column whose level has no number st
   expect_warning(h <- heads("{n}", c(Other = 5)), "could not be read", fixed = TRUE)
   expect_identical(unique(h), "NA")
 })
+
+# a cell that spans several columns and a later cell on one of them: the later
+# cell stands, the spanning cell keeps the columns that are left (#1250)
+hl_span <- function(later, later_span = "SEX", first_text = "{col1} (N={n})") {
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  d <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  d <- d[!is.na(d$SEX), ]
+  cells <- data.frame(line = c(1, 1, 1), cols = c("row_label", ".values", later),
+                      span = c(NA, "TRT", later_span), text = c("", first_text, "later"))
+  p <- table_plan(d, cols = c("TRT", "SEX"), rows = c(group = "variable")) |>
+    plan_cells("{n}") |> plan_stub(name = "row_label", before = TRUE) |>
+    plan_col_header(header = cells, values = c("Placebo" = 86, "Xanomeline High Dose" = 84,
+                                               "Xanomeline Low Dose" = 84))
+  out <- suppressMessages(plan_apply(p))
+  first <- if (inherits(out, "rtftable")) out else out[[1L]]
+  unname(vapply(first$col_header[[1L]], function(z) as.character(if (is.list(z)) z$label else z), ""))
+}
+
+test_that("FT-PL1250 [FR-PL1026]: a header cell with {n} over several columns gives up the columns a later cell sits on", {
+  skip_if_not_installed("cards")
+  # the later cell on the last column of each arm: the arm's N stays over the first column
+  got <- hl_span("SEX = M")
+  expect_identical(got, c("", "Placebo (N=86)", "later", "Xanomeline High Dose (N=84)", "later",
+                          "Xanomeline Low Dose (N=84)", "later"))
+  # on the first column of each arm: the cell is cut from the left
+  got <- hl_span("SEX = F")
+  expect_identical(got, c("", "later", "Placebo (N=86)", "later", "Xanomeline High Dose (N=84)",
+                          "later", "Xanomeline Low Dose (N=84)"))
+  # without {n} the same
+  expect_identical(hl_span("SEX = M", first_text = "{col1}")[2:3], c("Placebo", "later"))
+})
+
+test_that("FT-PL1250-2 [FR-PL1026]: a styled cell, or a cut in the middle of a spanning cell, keeps the stop", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  d <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  d <- d[!is.na(d$TRT), ]
+  go <- function(cells) {
+    suppressMessages(plan_apply(table_plan(d, cols = "TRT", rows = c(group = "variable")) |>
+      plan_cells("{n}") |> plan_stub(name = "row_label", before = TRUE) |>
+      plan_col_header(header = cells, values = c("Placebo" = 86, "Xanomeline High Dose" = 84,
+                                                 "Xanomeline Low Dose" = 84))))
+  }
+  # the later cell sits in the middle of the earlier one
+  mid <- data.frame(line = c(1, 1), cols = c(".values", "Xanomeline High Dose"), text = c("all", "mid"))
+  expect_error(go(mid), "overlaps")
+  # a styled cell over the earlier one
+  sty <- data.frame(line = c(1, 1), cols = c(".values", "Placebo"), text = c("all", "p"),
+                    align = c(NA, "left"))
+  expect_error(go(sty), "overlaps")
+})
