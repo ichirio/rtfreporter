@@ -501,7 +501,9 @@
 #' @param cont_label Character (default `" (Cont.)"`).  Suffix appended to a
 #'   group's label on the second and later pages it continues onto (the
 #'   group-aware splits), marking a continued group.  One string; `""`
-#'   repeats the label alone.  A group whose only rows past a cut are blank
+#'   repeats the label alone.  In an indented table of three or more levels the
+#'   headings inside the group that go on are repeated too, under it (the
+#'   SOC, then the preferred term), without their numbers; each counts toward `max_rows`.  A group whose only rows past a cut are blank
 #'   rows -- a listing record's blank row, or the separators `blank_rows`
 #'   counts -- is not continued: no continuation row, and those blank rows,
 #'   which would open the next page, are dropped.
@@ -549,7 +551,10 @@
 #'   \describe{
 #'     \item{`FALSE`}{(default) none.}
 #'     \item{`TRUE`}{the built-in cell format `"count_pct"`, which realigns
-#'       `"n (xx.x)"` count/percent cells to a uniform width.}
+#'       `"n (xx.x)"` count/percent cells to a uniform width.  A `0` alone
+#'       in such a column is a count too and stands under them, as
+#'       `"0 (0.0)"` does; another whole number is a row of its own (an
+#'       `n`) and is left as it is, as other text is.}
 #'     \item{a name or a function}{The **name of any built-in**
 #'       (`"count_paren"`, `"value_paren"`, `"right_align"`, ... -- the
 #'       `fmt_` prefix is optional) or a function of your own, in which case
@@ -565,7 +570,9 @@
 #'   than `min_group_rows` of the group's child rows (the rows after its first
 #'   row), the whole group is moved to the next page; and a cut inside a group
 #'   is pulled back so at least `min_group_rows` of its rows go on to the next
-#'   page.  This prevents a lone group header being stranded at the foot of a
+#'   page.  In an indented table of three or more levels a heading inside the
+#'   group that would keep fewer than `min_group_rows` of its rows moves down
+#'   too.  This prevents a lone group header being stranded at the foot of a
 #'   page with none (or too few) of its members.  Set to `0` to disable.
 #' @param count_blank_rows Logical (default `FALSE`).  What `max_rows` counts.
 #'   \describe{

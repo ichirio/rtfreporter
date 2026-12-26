@@ -225,6 +225,12 @@ fmt_count_pct <- function(count, pct,
       } else {
         na                       # shown, but with nothing to line it up with
       }
+    } else if (any(hit) && x[i] %in% "0") {
+      # A 0 alone among count/percent cells is a count without its percent, as
+      # "0 (0.0)" prints (#1263).  Not another whole number: that is a row of
+      # its own, an n (#148).
+      out[i] <- fmt_count_pct(0L, 0, pct_unit = "percent",
+                              nbsp = nbsp, pct_sign = col_pct_sign)
     }
   }
   out

@@ -932,6 +932,22 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
     # key the numbers do not carry)
     nd <- if (!is.null(sp) && !identical(sp, "each")) match(sp, keys)
     for (g in groups) {
+      # a cell with a text over columns that are not next to each other would
+      # stand over the columns between them too: say so, as col_cell() does
+      if (length(g) > 1L && any(diff(g) > 1L) && nzchar(cl[["text"]] %||% "")) {
+        between <- setdiff(seq(min(g), max(g)), g)
+        key <- if (grepl("^[^=|]+=[^|]+$", cl[["cols"]])) trimws(sub("=.*$", "", cl[["cols"]]))
+        .ard_stop(sprintf(paste0(
+          "`col_header`: the cell %s (`cols = %s`) matches columns that are not next to each other: %s.",
+          "\n  The columns between them (%s) would be under its text too.",
+          "\n  Write one cell for each run of adjacent columns%s."),
+          sQuote(cl[["text"]]), sQuote(cl[["cols"]]),
+          paste(page_names[g], collapse = ", "), paste(page_names[between], collapse = ", "),
+          if (!is.null(key)) sprintf(" (`span = %s`: one cell for each value of %s under each outer value)",
+                                     dQuote(key, FALSE), key)
+          else sprintf(" (a `span` naming a column key does it), or `cols = %d:%d` for all the columns between them too",
+                       min(g), max(g))))
+      }
       units[[length(units) + 1L]] <- list(
         line = cl[["line"]], pos = range(g), text = cl[["text"]] %||% "",
         n_depth = if (length(g) == 1L && grepl("{n", cl[["text"]] %||% "", fixed = TRUE)) nd,
@@ -2959,6 +2975,21 @@ plan_filter <- function(.plan, ..., any = TRUE, parents = c("keep", "drop"), by 
 #' A later `plan_compare()` replaces the earlier one as a whole: the last call
 #' says every comparison column.
 #'
+#' @section Which row a comparison stands on:
+#' On the row of its variable and of the row keys it has.  With `variable`
+#' among the **column keys** (value and change side by side) a row is no one
+#' variable's: a comparison then stands on the row of its row keys (the
+#' parameter, the visit), and only in a cell no other comparison has.
+#' \itemize{
+#'   \item \strong{Several lines a row block} (n, Mean, Median): a plain template goes
+#'     on the first line; `cell_rows()` names the lines, `cell_rows(Mean = , Median = )`
+#'     puts each text on its own.
+#'   \item \strong{Several blocks a page, or a block over two pages}: the comparison is
+#'     placed before the table is cut into pages, and moves with its row.
+#'   \item A comparison that lacks one of the row keys, names a line the table does not
+#'     have, or finds its cell taken is not in the table: a warning names it and why.
+#' }
+#'
 #' @section Package versions:
 #' The difference of event rates between two arms of a hierarchical ARD
 #' (the `"estimate"` records a table shows here, or sorts on with
@@ -3546,7 +3577,8 @@ plan_blanks <- function(.plan, where = NULL, first = NULL, last = NULL,
 #'   next page; a cut inside a group is pulled back so at least this many of
 #'   its rows go on to the next page.
 #' @param cont_label The text added to a group's heading on the page it is
-#'   continued on, `as_rtftables(cont_label = )`.
+#'   continued on, `as_rtftables(cont_label = )`; in an indented table of three
+#'   or more levels also to the headings inside the group that go on.
 #' @param page_by The column(s) whose value partitions the body **first**,
 #'   each value a page named after it, `as_rtftables(page_by = )`; the
 #'   settings above then apply within one partition.  The BY column is
@@ -3884,9 +3916,12 @@ plan_style <- function(.plan, border = NULL, align_count_pct = NULL,
 #'   }
 #'   The tokens a cell may use besides `{col}` and `{n}`: `{n:sum}`, the
 #'   number totalled over the columns the cell covers (a spanner over one
-#'   arm shows that arm's N, one over all of them the study total), and
+#'   arm shows that arm's N, one over all of them the study total; a cell
+#'   over several arms that says `{n}` stops and names this token), and
 #'   `{n:<column>}`, the number of one named column
-#'   (`"A={n:Placebo}"`).  `{n1}`, `{n2}`, ... name a depth of the keys.
+#'   (`"A={n:Placebo}"`).  `{n1}`, `{n2}`, ... name a depth of the keys: over
+#'   an arm's Value and Change columns `{n1}` is the arm's number (`{n}`, the
+#'   column's own, stops there).
 #'   `print()` of the plan lists every token it offers, with its values;
 #'   see also [plan_header_tokens()].
 #' @param values What the `{tokens}` take.  A named list, **each name a
@@ -6501,7 +6536,9 @@ plan_paginate_cols <- function(.plan, at = NULL, cut_by = NULL,
     # a Total column (plan_total()) is the sum of the others, not one of
     # the parts
     tc <- .plan_total_spec(plan)$label
-    if (!is.null(tc) && length(names(lv))) lv <- lv[names(lv) != tc]
+    if (!is.null(tc) && length(names(lv))) {
+      lv <- lv[!.plan_total_of(names(lv), tc, sep)]
+    }
     if (length(names(lv))) lv <- v[.plan_n_once(v, names(lv))]
     tot <- suppressWarnings(sum(as.numeric(unlist(lv)), na.rm = TRUE))
     add(paste0("{", nm, ":sum}"), "sum", tot, paste0(
@@ -7450,6 +7487,16 @@ plan_n_candidates <- function(.plan) {
 # the leaf is the whole name, so nothing changes there.  The hierarchy
 # itself needs no header at all: as_rtftables(header_sep = ) builds
 # the spanning rows from the same separator.
+# Which spread columns are a Total's (plan_total()): the label is one of the
+# levels of the column's key path -- "Total" (one key), "Placebo____Total" (an
+# arm's), "Total____F" or "Total____Total" (the Total group's), also with
+# several measures under it -- never the whole name only.  With no Total
+# (`label` NULL) none is.
+.plan_total_of <- function(cols, label, sep = "____") {
+  if (is.null(label) || !length(cols)) return(rep(FALSE, length(cols)))
+  vapply(strsplit(cols, sep, fixed = TRUE), function(z) any(z %in% label), NA)
+}
+
 .plan_header_fill <- function(h, nvals, cols, n_lead, sep = NULL,
                               total_col = NULL) {
   if (is.null(h) || !length(cols)) return(h)
@@ -7458,6 +7505,8 @@ plan_n_candidates <- function(.plan) {
     if (is.null(col)) character(0) else
       strsplit(col, sep, fixed = TRUE)[[1L]]
   }
+  # a column as a message says it: its levels, the outer first
+  levels_of <- function(x) gsub(sep, " / ", x, fixed = TRUE)
   # `n` may be one value, a vector named by column, or a NAMED LIST of
   # either -- and then each name is its own token.  That is how a
   # header says both numbers at once: the study total in a spanner
@@ -7503,20 +7552,24 @@ plan_n_candidates <- function(.plan) {
     if (is.null(v)) return(NA)
     nm <- names(v) %||% character(0)
     if (!length(nm)) return(if (length(v) == 1L) v[[1L]] else NA)
-    # a Total column (plan_total()) is the sum of the others, not a part
-    parts <- setdiff(cols, total_col)
-    over <- setdiff(over, total_col)
+    # a Total column (plan_total()) is the sum of the others, not a part:
+    # found by its key path, at any number of keys; a cell over the Total
+    # alone keeps its N
+    parts_of <- cols[!.plan_total_of(cols, total_col, sep)]
+    over_all <- over
+    over <- over[!.plan_total_of(over, total_col, sep)]
+    if (!length(over) && length(over_all)) over <- over_all
     if (!length(over)) {
-      keep <- intersect(parts, nm)
+      keep <- intersect(parts_of, nm)
       # a vector keyed by something else entirely: every entry
-      if (!length(keep)) keep <- setdiff(nm, total_col)
-      else if (length(keep) < length(parts)) return(NA)
+      if (!length(keep)) keep <- nm[!.plan_total_of(nm, total_col, sep)]
+      else if (length(keep) < length(parts_of)) return(NA)
     } else {
       keep <- intersect(over, nm)
       # a column with no number makes the sum a wrong number, not a
       # smaller one
       if (!length(keep) ||
-          length(keep) < length(intersect(over, parts))) return(NA)
+          length(keep) < length(intersect(over, parts_of))) return(NA)
     }
     sum(suppressWarnings(as.numeric(unlist(v[.plan_n_once(v, keep)]))), na.rm = TRUE)
   }
@@ -7602,16 +7655,40 @@ plan_n_candidates <- function(.plan) {
           key <- paste(pp[seq_len(depth - 1L)], collapse = sep)
         }
         # a cell that spans a key (its columns may be one) with no number
-        # of its own key: the nearest OUTER level it spans, never another
-        # group's
+        # of its own full key: the number at the key it spans, never a group's
+        # further out (over arm x sex, "Female" is not the arm's, #1252)
         if (!is.null(n_depth) && !is.null(key) && !(key %in% names(v))) {
-          up <- vapply(rev(seq_len(min(n_depth, depth - 1L))), function(d)
-            paste(pp[seq_len(d)], collapse = sep), "")
-          up <- up[up %in% names(v)]
-          if (length(up)) key <- up[1L]
+          key <- paste(pp[seq_len(min(n_depth, depth))], collapse = sep)
         }
-        out <- gsub(tk, say(lookup(v, key, all_cols), nm), out,
-                    fixed = TRUE)
+        val <- lookup(v, key, all_cols)
+        # no column has a number at this cell's level, but the group it is in
+        # has one: stop and name that level's token, never print it as the
+        # column's own (#1252, #1259)
+        if (all(is.na(val)) && !is.null(key)) {
+          kd <- length(parts(key))
+          up <- vapply(seq_len(kd - 1L), function(i)
+            paste(pp[seq_len(i)], collapse = sep), "")
+          i <- which(up %in% names(v)[!is.na(v)])
+          if (length(i) && !any(lengths(strsplit(names(v), sep, fixed = TRUE)) == kd)) {
+            i <- max(i)
+            .ard_stop(sprintf(paste0(
+              "`col_header`: the cell %s says `%s` over the column%s %s of %s, which has no number of its own.",
+              "\n  Write `{%s%d}` for the number of %s."),
+              sQuote(gsub("\n", " ", tpl, fixed = TRUE)), tk, if (length(over) > 1L) "s" else "",
+              pp[kd], levels_of(up[kd - 1L]), nm, i, levels_of(up[i])))
+          }
+        }
+        # a cell over several columns of no one group has no number of its
+        # own; when their sum can be said, stop and name that token (#1256)
+        if (all(is.na(val)) && depth == 0L && length(over) > 1L &&
+            !is.na(summed(v, over))) {
+          .ard_stop(sprintf(paste0(
+            "`col_header`: `%s` is one column's number; the cell %s covers %s.",
+            "\n  Write `{%s:sum}` for the number of all of them."),
+            tk, sQuote(gsub("\n", " ", tpl, fixed = TRUE)),
+            paste(levels_of(over), collapse = ", "), nm))
+        }
+        out <- gsub(tk, say(val, nm), out, fixed = TRUE)
       }
     }
     out
@@ -7639,8 +7716,11 @@ plan_n_candidates <- function(.plan) {
         r <- c(lead, rep("", n_lead - length(lead)),
                rep(r[length(r)], length(cols)))
       }
+      # (a cell over one spread column sums to that column, as a styled
+      # cell does; the stub's cell, over none, to every column)
       for (i in seq_along(r)) {
-        r[i] <- one(r[i], if (i > n_lead) cols[i - n_lead] else NULL)
+        cl <- if (i > n_lead) cols[i - n_lead] else NULL
+        r[i] <- one(r[i], cl, over = cl %||% character(0))
       }
       return(r)
     }

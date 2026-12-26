@@ -289,3 +289,30 @@ test_that("FT-FM110 [FR-FM200]: the count_pct alignment keeps the percent's own 
   # two decimals are kept too
   expect_match(got[4L], "(6.25%)", fixed = TRUE)
 })
+
+# ──────── a 0 alone among count/percent cells (#1263) ──────────────────────
+
+test_that("FT-FM1263-1 [FR-FM262]: a 0 alone among count/percent cells prints as 0 (0.0) does, with the column's percent sign", {
+  f <- function(x, ...) unbsp(rtfreporter:::.realign_count_pct(x, ...))
+  expect_identical(f(c("12 (15.4)", "0", "78 (100.0)", "5 (6.4)")), c(" 12 (15.4)", "  0       ", " 78  (100)", "  5  (6.4)"))
+  expect_identical(f(c("12 (15.4%)", "0", "78 (100%)")), c(" 12 (15.4%)", "  0        ", " 78  (100%)"))
+  expect_identical(f(c("12 (15.4%)", "0")), f(c("12 (15.4%)", "0 (0.0%)")))
+  expect_identical(f(c("1234 (56.7)", "0")), f(c("1234 (56.7)", "0 (0.0)")))
+})
+
+test_that("FT-FM1263-2 [FR-FM262]: another whole number, other text, a 0 already padded and a column without count/percent cells are left as they are", {
+  f <- rtfreporter:::.realign_count_pct
+  x <- c("12 (15.4)", "78", "2176", "-", "NE", NA, "", "0.0", "3.5", "75.2 (8.63)", "18, 87", "00", paste0("0", NBSP), " 0")
+  expect_identical(f(x)[-1L], x[-1L])
+  expect_identical(f(c("0", "0", "78")), c("0", "0", "78"))
+  expect_identical(f(c("0", "75.2 (8.63)", "74.0")), c("0", "75.2 (8.63)", "74.0"))
+})
+
+test_that("FT-FM1263-3 [FR-FM262]: a demographics column over two pages: the 0 stands under the counts, n, mean (SD), median and range are as they were", {
+  df <- data.frame(label = c("n", "Mean (SD)", "Median", "Range", "Female", "Male", "Other"),
+                   a = c("78", "75.2 (8.63)", "76.0", "52, 89", "40 (51.3%)", "38 (48.7%)", "0"), stringsAsFactors = FALSE)
+  p <- as_rtftables(df, align_count_pct = TRUE, split = "rows", split_rows = 6L)
+  expect_length(p, 2L)
+  expect_identical(unbsp(p[[1L]]$data$a), c("78", "75.2 (8.63)", "76.0", "52, 89", " 40 (51.3%)"))
+  expect_identical(unbsp(p[[2L]]$data$a), c(" 38 (48.7%)", "  0        "))
+})

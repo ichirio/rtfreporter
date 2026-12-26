@@ -1857,12 +1857,12 @@ test_that("{n:sum} with a column missing is NA, not a smaller total", {
   h <- rtf_col_header(list(col_cell(1, ""), col_cell(c(2, 3), "{n:sum}")))
   expect_warning(out <- f(h, c(A = 10), c("A", "B"), 1L), "printed as NA")
   expect_identical(out[[1L]][[2L]]$label, "NA")
-  # a spanner over some columns that share no level is not the total
+  # a spanner over some columns that share no level is not the total: it stops
   v <- structure(c(A = 10, B = 20, C = 30), total = 60)
-  h <- rtf_col_header(list(col_cell(1, ""), col_cell(c(2, 3), "{n}"),
-                           col_cell(c(2, 4), "{n}")))
-  out <- suppressWarnings(f(h, v, c("A", "B", "C"), 1L))
-  expect_identical(vapply(out[[1L]], `[[`, "", "label"), c("", "NA", "60"))
+  h <- rtf_col_header(list(col_cell(1, ""), col_cell(c(2, 3), "{n}")))
+  expect_error(f(h, v, c("A", "B", "C"), 1L), "{n:sum}", fixed = TRUE)
+  h <- rtf_col_header(list(col_cell(1, ""), col_cell(c(2, 4), "{n}")))
+  expect_identical(vapply(f(h, v, c("A", "B", "C"), 1L)[[1L]], `[[`, "", "label"), c("", "60"))
 })
 
 test_that("the key tabulated on its own states the table's total", {
@@ -2490,18 +2490,15 @@ test_that("plan_col_header(lines = ): the header a row at a time, the cells' dat
   expect_identical(got, want)
   # one span for every cell: "each", the default
   each <- data.frame(line = c(1, 1, 2, 2), cols = c("row_label", ".values"),
-                     span = "each", text = c("", "{col}", "Characteristic", "(N={n})"))
-  # ("(N={n})" under a column whose count the ARD does not give prints NA,
-  # and says so)
-  expect_warning(
-    expect_warning(
-      expect_identical(
-        pages(base |> plan_col_header(lines = list(c(row_label = "", .values = "{col}"),
-                                                   c(row_label = "Characteristic",
-                                                     .values = "(N={n})")))),
-        pages(base |> plan_col_header(header = each))),
-      "could not be read"),
-    "could not be read")
+                     span = "each", text = c("", "{col}", "Characteristic", "(N={n1})"))
+  expect_identical(
+    pages(base |> plan_col_header(lines = list(c(row_label = "", .values = "{col}"),
+                                               c(row_label = "Characteristic",
+                                                 .values = "(N={n1})")))),
+    pages(base |> plan_col_header(header = each)))
+  # (the ARD gives the arms' counts alone: "(N={n})" stops both ways, #1259)
+  expect_error(pages(base |> plan_col_header(lines = list(c(row_label = "", .values = "(N={n})")))),
+               "Write `{n1}`", fixed = TRUE)
   # what it is, and is not
   expect_error(plan_col_header(base, header = each, lines = list(c(a = "x"))),
                "once, as `header` or as `lines`")
@@ -3246,6 +3243,96 @@ test_that("plan_total() reads the body's analyses only: a test is no Total and l
   }
   expect_identical(tab_of(cards::bind_ard(body, cardx::ard_stats_chisq_test(adsl, by = TRT, variables = SEX))),
                    tab_of(body))
+})
+
+# `variable` across the columns (#1268): value (AVAL) and change (CHG) side by side, by
+# parameter and visit; fictional numbers
+cmp_var_ard <- function(...) {
+  rec <- function(trt, param, visit, var, stat, value, ctx = "summary") {
+    data.frame(group1 = "TRT", group1_level = I(list(trt)), group2 = "PARAM", group2_level = I(list(param)),
+               group3 = "VISIT", group3_level = I(list(visit)), variable = var, context = ctx,
+               stat_name = stat, stat_label = stat, stat = I(list(value)))
+  }
+  body <- NULL
+  k <- 0
+  for (p in c("ALT", "HGB")) for (v in c("Week 2", "Week 3")) for (t in c("Drug A", "Placebo")) {
+    k <- k + 1
+    body <- rbind(body, rec(t, p, v, "AVAL", "N", 30 + k), rec(t, p, v, "AVAL", "mean", 50 + k),
+                  rec(t, p, v, "CHG", "mean", k))
+  }
+  test <- function(var, param, visit, est, lo, hi) {
+    do.call(rbind, Map(function(s, x) rec(NA, param, visit, var, s, x, "stats_t_test"),
+                       c("estimate", "conf.low", "conf.high"), c(est, lo, hi)))
+  }
+  a <- rbind(body, do.call(rbind, lapply(list(...), function(x) do.call(test, x))))
+  row.names(a) <- NULL
+  a
+}
+cmp_var_plan <- function(ard, compare, cells = c("n" = "{N}", "Mean" = "{mean:.1f}")) {
+  p <- table_plan(normalize_ard(ard), cols = c("TRT", "variable"), rows = c(param = "PARAM", visit = "VISIT"),
+                  label = if (is.null(names(cells))) NA else ".label")
+  plan_compare(plan_cells(p, cells, notes = FALSE), diff = compare)
+}
+cmp_var_tab <- function(...) {
+  t <- suppressMessages(plan_apply(cmp_var_plan(...), "table"))
+  as.data.frame(if (is.data.frame(t)) t else t[[1L]])
+}
+cmp_var_ci <- "{estimate:.1f} ({conf.low:.1f}, {conf.high:.1f})"
+
+test_that("FT-PL1268-1 [FR-PL1035]: plan_compare() with `variable` as a column key: the difference stands at its parameter and visit (#1268)", {
+  ard <- cmp_var_ard(list("CHG", "ALT", "Week 3", 29, 8.2, 49.8), list("CHG", "ALT", "Week 2", 28.2, 12.7, 43.7),
+                     list("CHG", "HGB", "Week 2", 3.1, 0.6, 5.7), list("CHG", "HGB", "Week 3", 6.9, 4.4, 9.4))
+  # a value column and a change column a group, the difference on the right, a line a visit
+  expect_no_warning(x <- cmp_var_tab(ard, cmp_var_ci, cells = "{mean:.1f}"))
+  expect_identical(names(x)[7L], "diff")
+  expect_identical(paste(x$param, x$visit, x$diff),
+                   c("ALT Week 2 28.2 (12.7, 43.7)", "ALT Week 3 29.0 (8.2, 49.8)", "HGB Week 2 3.1 (0.6, 5.7)", "HGB Week 3 6.9 (4.4, 9.4)"))
+  # several lines a visit: a plain template on the first; cell_rows() on the lines it names
+  y <- cmp_var_tab(ard, "{estimate:.1f}")
+  expect_identical(y$diff[y$param == "ALT"], c("28.2", NA, "29.0", NA))
+  z <- cmp_var_tab(ard, cell_rows(Mean = "{estimate:.1f}", n = "({conf.low:.1f}, {conf.high:.1f})"))
+  expect_identical(z$diff[z$param == "HGB" & z$visit == "Week 3"], c("(4.4, 9.4)", "6.9"))
+  expect_identical(z$label[1:2], c("n", "Mean"))
+  # a page a parameter: each keeps its own differences, on their rows
+  pages <- suppressMessages(plan_apply(plan_paginate_rows(cmp_var_plan(ard, cell_rows(Mean = cmp_var_ci)), page_by = "param"), "pages"))
+  got <- lapply(pages, function(p) unlist(lapply(p$data, function(col) grep("^[0-9.]+ \\(", as.character(col), value = TRUE)), use.names = FALSE))
+  expect_identical(got[[1L]], c("28.2 (12.7, 43.7)", "29.0 (8.2, 49.8)"))
+  expect_identical(got[[2L]], c("3.1 (0.6, 5.7)", "6.9 (4.4, 9.4)"))
+})
+
+test_that("FT-PL1268-2 [FR-PL1034 FR-PL1035]: value and change both with a difference: the value's stays, a warning names the change's (#1268)", {
+  ard <- cmp_var_ard(list("CHG", "ALT", "Week 2", 28.2, 12.7, 43.7), list("AVAL", "ALT", "Week 2", 9, 1, 17))
+  w <- capture_warnings(x <- cmp_var_tab(ard, "{estimate:.1f}", cells = "{mean:.1f}"))
+  expect_length(w, 1L)
+  expect_match(w, "'CHG': the column 'diff' has another comparison on its row, which stays", fixed = TRUE)
+  expect_identical(x$diff, c("9.0", NA, NA, NA))
+  # the body is the table without a comparison
+  b <- as.data.frame(suppressMessages(plan_apply(table_plan(normalize_ard(cmp_var_ard()), cols = c("TRT", "variable"),
+    rows = c(param = "PARAM", visit = "VISIT"), label = NA) |> plan_cells("{mean:.1f}", notes = FALSE), "table")))
+  expect_identical(x[names(b)], b)
+})
+
+test_that("FT-PL1268-3 [FR-PL1034]: a comparison without the row's keys, or for a line that is not there: a warning says which (#1268)", {
+  ard <- cmp_var_ard(list("CHG", "ALT", NA, 28.2, 12.7, 43.7))
+  w <- capture_warnings(x <- cmp_var_tab(ard, "{estimate:.1f}", cells = "{mean:.1f}"))
+  expect_length(w, 1L)
+  expect_match(w, "'CHG': no row has its keys (param, visit)", fixed = TRUE)
+  expect_true(all(is.na(x$diff)))
+  w <- capture_warnings(cmp_var_tab(cmp_var_ard(list("CHG", "ALT", "Week 2", 28.2, 12.7, 43.7)), cell_rows(Median = "{estimate:.1f}")))
+  expect_length(w, 1L)
+  expect_match(w, "'CHG': no row of its keys has the label 'Median' that cell_rows() names", fixed = TRUE)
+})
+
+test_that("FT-PL1268-4 [FR-PL1035]: a comparison printed before #1268 is as it was: on its variable's row, in every layout", {
+  # the value's difference, `variable` across: placed in 0.9.0 too
+  one <- cmp_var_tab(cmp_var_ard(list("AVAL", "ALT", "Week 2", 9, 1, 17)), "{estimate:.1f}", cells = "{mean:.1f}")
+  expect_identical(one$diff, c("9.0", NA, NA, NA))
+  # `variable` down the rows
+  p <- table_plan(normalize_ard(cmp_var_ard(list("CHG", "ALT", "Week 2", 28.2, 12.7, 43.7))), cols = "TRT",
+                  rows = c(param = "PARAM", visit = "VISIT", var = "variable"), label = NA) |>
+    plan_cells("{mean:.1f}", notes = FALSE) |> plan_compare(diff = "{estimate:.1f}")
+  expect_no_warning(y <- as.data.frame(suppressMessages(plan_apply(p, "table"))))
+  expect_identical(which(!is.na(y$diff)), which(y$param == "ALT" & y$visit == "Week 2" & y$var == "CHG"))
 })
 
 test_that("plan_compare(): what a table does not use -- other statistics, a second test, overall rows (#625)", {
@@ -4249,8 +4336,7 @@ test_that("a leaf cell's {n} over arm x sex is not the arm's (no outer level tak
   skip_if_not_installed("cards")
   f <- rtfreporter:::.plan_header_fill
   h <- rtf_col_header(list(col_cell(1, ""), col_cell(2, "{n}")), c("Term", "{n}"))
-  expect_warning(out <- f(h, c("A" = 30), c("A____x"), 1L, "____"), "could not be read")
-  expect_identical(out[[2L]], c("Term", "NA"))
+  expect_error(f(h, c("A" = 30), c("A____x"), 1L, "____"), "Write `{n1}` for the number of A.", fixed = TRUE)
 })
 
 # a header line of plain cells says one thing a column: of two cells on the same
@@ -4297,4 +4383,213 @@ test_that("FT-PL1242-2 [FR-PL1026]: two cells on one column where one is styled 
   skip_if_not_installed("cards")
   expect_error(hl_plan(c("", "Characteristic"), "{col1} (N={n})", align = c(NA, "left")),
                "overlaps")
+})
+
+test_that("FT-PL1253 [FR-PL1028]: {n:sum} leaves a Total's columns out at any number of keys, in the header and in plan_header_tokens(); a cell over the Total alone keeps its N", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL[cards::ADSL$ARM != "Xanomeline Low Dose", ]
+  adsl$TRT <- as.character(adsl$ARM)
+  adsl$SEX <- as.character(adsl$SEX)
+  adsl$AGEG <- ifelse(adsl$AGE < 75, "YOUNG", "OLD")
+  ard <- cards::bind_ard(
+    cards::ard_tabulate(adsl, variables = TRT),
+    cards::ard_tabulate(adsl, by = c(TRT, AGEG), variables = SEX),
+    cards::ard_tabulate(adsl, by = TRT, variables = SEX))
+  arms <- table(adsl$TRT)
+  nv <- c(arms, table(paste(adsl$TRT, adsl$AGEG, sep = "____")))
+  # (the Total column of each arm has the arm's N)
+  nv_total <- c(nv, stats::setNames(as.numeric(arms), paste0(names(arms), "____Total")))
+  hdr <- data.frame(line = c("1", "1", "2"), cols = c("row_label", ".values", "Placebo____Total"),
+                    span = NA, text = c("", "ALL sum={n:sum}", "Tot={n:sum}"),
+                    align = c(NA, NA, "center"))
+  plan <- function(total, values) {
+    p <- suppressMessages(normalize_ard(ard)) |>
+      table_plan(cols = c("TRT", "AGEG"), rows = c(group = "variable")) |>
+      plan_cells(categorical = "{n}", notes = FALSE)
+    if (total) p <- plan_total(p)
+    plan_stub(p, name = "row_label", before = TRUE) |>
+      plan_col_header(header = hdr[1:2, 1:4], values = values)
+  }
+  head_of <- function(p, line = 1L) {
+    out <- suppressWarnings(suppressMessages(plan_apply(p, "pages")))
+    unname(unlist(lapply((if (inherits(out, "rtftable")) out else out[[1L]])$col_header[[line]],
+                         function(z) as.character(if (is.list(z)) z$label else z))))
+  }
+  sum_token <- function(p) {
+    tk <- plan_header_tokens(p)
+    tk$values[tk$token == "{n:sum}"][[1L]]
+  }
+  all_n <- sum(arms)
+  # no Total: the arms' columns
+  expect_identical(head_of(plan(FALSE, nv)), c("", sprintf("ALL sum=%d", all_n)))
+  expect_equal(sum_token(plan(FALSE, nv)), all_n)
+  # with a Total column an arm (one more key level: "Placebo____Total"), with or without a number of its own
+  for (v in list(nv, nv_total)) {
+    expect_identical(head_of(plan(TRUE, v)), c("", sprintf("ALL sum=%d", all_n)))
+    expect_equal(sum_token(plan(TRUE, v)), all_n)
+  }
+  # a cell over the Total alone keeps the Total's N
+  p <- plan(TRUE, nv_total) |> plan_col_header(header = hdr, values = nv_total)
+  expect_true(sprintf("Tot=%d", arms[["Placebo"]]) %in% head_of(p, 2L))
+})
+
+test_that("FT-PL1251 [FR-PL1027]: a header cell with a text over columns that are not next to each other stops and names them; adjacent columns and a blank cell go on", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL[cards::ADSL$ARM != "Xanomeline Low Dose", ]
+  adsl$TRT <- as.character(adsl$ARM)
+  d <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  d <- d[!is.na(d$SEX), ]
+  run <- function(cols, text, span = NA) {
+    cells <- data.frame(line = c(1, 1), cols = c("row_label", cols), span = c(NA, span), text = c("", text))
+    table_plan(d, cols = c("TRT", "SEX"), rows = c(group = "variable")) |> plan_cells("{n}") |>
+      plan_stub(name = "row_label", before = TRUE) |> plan_col_header(header = cells) |> plan_apply()
+  }
+  # Placebo's M column lies between the two F columns
+  expect_error(suppressMessages(run("SEX = F", "Female")), "not next to each other.*Placebo____M")
+  expect_error(suppressMessages(run("SEX = F", "Female")), "span = \"SEX\"")
+  # one cell for each value under each outer value: the way the message says
+  r <- suppressMessages(run("SEX = F", "Female", span = "SEX"))
+  expect_identical(r[[1L]]$col_header[[1L]], c("", "Female", "", "Female", ""))
+  # the first and the last column written for a range: the message has the range
+  # (not for a key's value: Female over 2:4 would stand over the men too)
+  for (cols in c("2 | 5", "Placebo____F | Xanomeline High Dose____M")) {
+    expect_error(suppressMessages(run(cols, "All")), "or `cols = 2:5` for all the columns between them too", fixed = TRUE)
+  }
+  e <- expect_error(suppressMessages(run("SEX = F", "Female")))
+  expect_no_match(conditionMessage(e), "2:4", fixed = TRUE)
+  h <- suppressMessages(run("2:5", "All"))[[1L]]$col_header[[1L]]
+  expect_identical(c(h[[2L]]$from, h[[2L]]$to), c(2L, 5L))
+  # a blank cell over such columns, as before
+  expect_no_error(suppressMessages(run("SEX = F", "")))
+})
+
+test_that("FT-PL1254 [FR-PL1029]: {n:sum} of a cell on a plain line over one column is that column's N; the stub's cell sums every column", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL[cards::ADSL$ARM != "Xanomeline Low Dose", ]
+  adsl$TRT <- as.character(adsl$ARM)
+  adsl$SEX <- as.character(adsl$SEX)
+  adsl$AGEG <- ifelse(adsl$AGE < 75, "YOUNG", "OLD")
+  ard <- cards::bind_ard(
+    cards::ard_tabulate(adsl, variables = TRT),
+    cards::ard_tabulate(adsl, by = c(TRT, AGEG), variables = SEX))
+  nv <- c(table(adsl$TRT), table(paste(adsl$TRT, adsl$AGEG, sep = "____")))
+  cells <- data.frame(line = c("1", "1", "2"), cols = c("row_label", ".values", "Placebo____OLD"),
+                      span = c(NA, "each", NA), text = c("ALL={n:sum}", "{col}={n:sum}", "P={n:sum}"))
+  p <- suppressMessages(normalize_ard(ard)) |>
+    table_plan(cols = c("TRT", "AGEG"), rows = c(group = "variable")) |>
+    plan_cells(categorical = "{n}", notes = FALSE) |>
+    plan_stub(name = "row_label", before = TRUE) |>
+    plan_col_header(header = cells, values = nv)
+  out <- suppressWarnings(suppressMessages(plan_apply(p, "pages")))
+  ch <- (if (inherits(out, "rtftable")) out else out[[1L]])$col_header
+  lab <- function(line) unname(vapply(ch[[line]], function(z) as.character(if (is.list(z)) z$label else z), ""))
+  # the stub's cell: every column (86 + 84); each column's own under it
+  expect_identical(lab(1L), c(sprintf("ALL=%d", sum(table(adsl$TRT))),
+                              sprintf("OLD=%d", nv[["Placebo____OLD"]]), sprintf("YOUNG=%d", nv[["Placebo____YOUNG"]]),
+                              sprintf("OLD=%d", nv[["Xanomeline High Dose____OLD"]]), sprintf("YOUNG=%d", nv[["Xanomeline High Dose____YOUNG"]])))
+  # a plain cell over one column on a line of its own
+  expect_true(sprintf("P=%d", nv[["Placebo____OLD"]]) %in% lab(2L))
+})
+
+# a header cell that spans the innermost key over one column has no number of
+# its own: not the outer group's (#1252: Placebo's women said the arm's 86)
+test_that("FT-PL1252 [FR-PL1030]: {n} of a cell that spans a key is that key's number or NA with the warning, never a group's further out", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  d <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  d <- d[!is.na(d$SEX), ]
+  heads <- function(values) {
+    cells <- data.frame(line = c(1, 1, 2, 2), cols = c("row_label", ".values"), span = c(NA, "TRT", NA, "SEX"),
+                        text = c("", "{col1} (N={n})", "", "{col2} (N={n})"))
+    out <- table_plan(d, cols = c("TRT", "SEX"), rows = c(group = "variable")) |>
+      plan_cells(notes = FALSE) |> plan_cells("{n}") |>
+      plan_stub(name = "row_label", before = TRUE) |>
+      plan_col_header(header = cells, values = values) |>
+      plan_apply() |> suppressMessages()
+    lapply(out[[1L]]$col_header, function(l)
+      vapply(l, function(z) as.character(if (is.list(z)) z$label else z), "")[-1L])
+  }
+  arms <- c("Placebo" = 86, "Xanomeline High Dose" = 84, "Xanomeline Low Dose" = 84)
+  own <- c("Placebo____F" = 53, "Placebo____M" = 33, "Xanomeline High Dose____F" = 40,
+           "Xanomeline High Dose____M" = 44, "Xanomeline Low Dose____F" = 50)
+  # no number for the men of the low dose: NA, the other cells their own
+  expect_warning(h <- heads(c(arms, own)), "{n} over 'Xanomeline Low Dose____M'", fixed = TRUE)
+  expect_identical(unname(h[[1L]]), sprintf("%s (N=%d)", names(arms), c(86L, 84L, 84L)))
+  expect_identical(unname(h[[2L]]), c("F (N=53)", "M (N=33)", "F (N=40)", "M (N=44)", "F (N=50)", "M (N=NA)"))
+})
+
+# {n} is one column's number: a cell over several arms says how to write their sum (#1256)
+test_that("FT-PL1256 [FR-PL1031]: {n} in a header cell over several arms stops and names {n:sum}; a group's own cell, a stated total and a missing N go on", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  d <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  d <- d[!is.na(d$SEX), ]
+  arms <- c("Placebo" = 86, "Xanomeline High Dose" = 84, "Xanomeline Low Dose" = 84)
+  by_arm <- suppressMessages(normalize_ard(cards::ard_tabulate(adsl, by = TRT, variables = AGEGR1)))
+  head1 <- function(data, cols, text, values, span = NA) {
+    out <- table_plan(data, cols = cols, rows = c(group = "variable")) |>
+      plan_cells(notes = FALSE) |> plan_cells("{n}") |>
+      plan_stub(name = "row_label", before = TRUE) |>
+      plan_col_header(header = data.frame(line = 1, cols = c("row_label", ".values"), span = c(NA, span), text = c("", text)),
+                      values = values) |>
+      plan_apply() |> suppressMessages()
+    vapply(out[[1L]]$col_header[[1L]], function(z) as.character(if (is.list(z)) z$label else z), "")[-1L]
+  }
+  e <- expect_error(head1(by_arm, "TRT", "{col}\n(N={n})\nn (%)", arms))
+  expect_match(conditionMessage(e), "`{n}` is one column's number", fixed = TRUE)
+  expect_match(conditionMessage(e), "covers Placebo, Xanomeline High Dose, Xanomeline Low Dose.", fixed = TRUE)
+  expect_match(conditionMessage(e), "Write `{n:sum}` for the number of all of them.", fixed = TRUE)
+  # two keys: a column is said by its levels, not with the separator
+  e <- expect_error(head1(d, c("TRT", "SEX"), "All (N={n})", c("Placebo____F" = 53, "Placebo____M" = 33,
+    "Xanomeline High Dose____F" = 40, "Xanomeline High Dose____M" = 44, "Xanomeline Low Dose____F" = 50, "Xanomeline Low Dose____M" = 34)))
+  expect_match(conditionMessage(e), "covers Placebo / F, Placebo / M,", fixed = TRUE)
+  # the way out works
+  expect_identical(unname(head1(by_arm, "TRT", "All (N={n:sum})", arms)), "All (N=254)")
+  # one cell for each arm over its sexes: the arm's own number
+  expect_identical(unname(head1(d, c("TRT", "SEX"), "{col1} (N={n})", arms, span = "TRT")), sprintf("%s (N=%d)", names(arms), c(86L, 84L, 84L)))
+  # an arm without a number: no sum either, NA with the warning that says why
+  expect_warning(x <- head1(by_arm, "TRT", "All (N={n})", arms[1:2]), "could not be read", fixed = TRUE)
+  expect_identical(unname(x), "All (N=NA)")
+})
+
+# the arm's columns Value and Change have no number of their own, the arm has
+# one: {n} over one of them names the arm's token (#1259)
+test_that("FT-PL1259 [FR-PL1032]: {n} over a column whose level has no number stops and names the outer key's token; one missing number or none at all is NA", {
+  d <- expand.grid(stat_name = "mean", TRT = c("Placebo", "Drug A"), COL = c("AVAL", "CHG"), .label = c("Week 2", "Week 4"),
+                   stringsAsFactors = FALSE)
+  d$variable <- "ALT"
+  d$.kind <- "continuous"
+  d$stat <- seq_len(nrow(d)) / 2
+  heads <- function(text, values) {
+    out <- table_plan(d, cols = c("TRT", "COL"), rows = c(group = "variable")) |>
+      plan_cells("{mean}", notes = FALSE) |>
+      plan_stub(name = "row_label", before = TRUE) |>
+      plan_col_header(header = data.frame(line = 1, cols = c("row_label", ".values"), span = c(NA, "each"), text = c("", text)),
+                      values = values) |>
+      plan_apply() |> suppressMessages()
+    first <- if (inherits(out, "rtftable")) out else out[[1L]]
+    unname(vapply(first$col_header[[1L]], function(z) as.character(if (is.list(z)) z$label else z), "")[-1L])
+  }
+  arms <- c(Placebo = 86, "Drug A" = 84)
+  e <- expect_error(heads("{col1} (N={n})", arms))
+  expect_match(conditionMessage(e), "says `{n}` over the column AVAL of Placebo, which has no number of its own.", fixed = TRUE)
+  expect_match(conditionMessage(e), "Write `{n1}` for the number of Placebo.", fixed = TRUE)
+  # three keys, a number at the second: the levels outer first, that level's token
+  h <- rtf_col_header(c("", "{n}"))
+  expect_error(rtfreporter:::.plan_header_fill(h, c("A____F" = 9), "A____F____CHG", 1L, "____"),
+               "the column CHG of A / F, which has no number of its own.\n  Write `{n2}` for the number of A / F.", fixed = TRUE)
+  # the way out works
+  expect_identical(heads("{col1} (N={n1})", arms), c("Placebo (N=86)", "Placebo (N=86)", "Drug A (N=84)", "Drug A (N=84)"))
+  # the other columns of the level have theirs: one is missing, NA
+  own <- c(arms, "Placebo____AVAL" = 80, "Placebo____CHG" = 79, "Drug A____AVAL" = 81)
+  expect_warning(h <- heads("{col} (N={n})", own), "{n} over 'Drug A____CHG'", fixed = TRUE)
+  expect_identical(h, c("AVAL (N=80)", "CHG (N=79)", "AVAL (N=81)", "CHG (N=NA)"))
+  # no number at any level: NA
+  expect_warning(h <- heads("{n}", c(Other = 5)), "could not be read", fixed = TRUE)
+  expect_identical(unique(h), "NA")
 })
