@@ -266,7 +266,7 @@ test_that("FT-TB698 [FR-TB552 FR-TB553 FR-TB554 FR-TB555]: rtftable() exact row 
   expect_true(startsWith(r[1L], "\\trowd\\trrh400"))
   expect_true(startsWith(r[2L], "\\trowd\\trrh230"))
   r <- .vg_body(rtftable(.vg_df(), blank_rows = 1L, blank_row_height_twips = 111L))
-  expect_identical(r[3L], "\\trowd\\trgaph0\\trleft0\\trrh111\\clvertalb\\cellx13680 \\cell\\row")
+  expect_identical(r[3L], "\\trowd\\trgaph0\\trleft0\\trrh111\\clvertalb\\cellx13680\\ql\\li0\\ri0\\fs18 \\cell\\row")
   expect_true(startsWith(r[2L], "\\trowd\\trrh230"))
   r <- .vg_body(rtftable(.vg_df(), blank_rows = 1L))
   expect_true(startsWith(r[3L], "\\trowd\\trgaph0\\trleft0\\trrh230"))
@@ -285,7 +285,7 @@ test_that("FT-TB699 [FR-TB556 FR-TB557]: rtftable() cell_styles override single 
   expect_false(grepl("\\b ", r[3L], fixed = TRUE))
   # an empty data row after a separator: detected, then the two collapsed
   d <- data.frame(A = c("a1", "", "a3"), B = c("b1", NA, "b3"))
-  blank <- "\\trowd\\trgaph0\\trleft0\\trrh230\\clvertalb\\cellx13680 \\cell\\row"
+  blank <- "\\trowd\\trgaph0\\trleft0\\trrh230\\clvertalb\\cellx13680\\ql\\li0\\ri0\\fs18 \\cell\\row"
   both <- .vg_body(rtftable(d, blank_rows = 1L))
   expect_length(both, 4L)
   expect_identical(both[3L], blank)

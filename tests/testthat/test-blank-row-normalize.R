@@ -111,3 +111,34 @@ test_that("blank_row_normalize flows from as_rtftables() through to each page", 
   # Each page's rtftable carries the default normalization.
   for (p in pages) expect_equal(p$blank_row_normalize, c("detect", "collapse"))
 })
+
+
+# ── the blank row's paragraph (#1219) ─────────────────────────────────────────
+
+# a blank row is one body line high in a reader that takes an empty cell's
+# paragraph at its own default: its cell carries what a data cell's does, the
+# alignment, the indents and the table's font and size
+.blank_rows_of <- function(txt) {
+  rows <- strsplit(txt, "\\row", fixed = TRUE)[[1L]]
+  rows[grepl("\\trgaph0\\trleft0", rows, fixed = TRUE)]
+}
+
+test_that("FT-BN1219: a blank row's cell has the paragraph settings and the body font size of a data cell", {
+  df <- data.frame(A = c("x", "y"), B = c("1", "2"), stringsAsFactors = FALSE)
+  # the document's size: written all the same, a data cell leaves it out
+  blank <- .blank_rows_of(.render1(df, blank_rows = 1L))
+  expect_length(blank, 1L)
+  expect_match(blank, "cellx[0-9]+\\\\ql\\\\li0\\\\ri0\\\\fs18 \\\\cell$")
+  # the table's own size
+  blank <- .blank_rows_of(.render1(df, blank_rows = 1L, font_size_half_points = 16L))
+  expect_match(blank, "\\ql\\li0\\ri0\\fs16 \\cell", fixed = TRUE)
+  # with its own font: the font and size commands of the data cells
+  txt <- .render1(df, blank_rows = 1L, font = "Courier New", font_size_half_points = 16L)
+  fcmd <- sub("^.*\\\\ql\\\\li0\\\\ri0([^ ]*) x\\\\cell.*$", "\\1", txt)
+  expect_match(fcmd, "\\fs16", fixed = TRUE)
+  expect_match(.blank_rows_of(txt), paste0("\\ql\\li0\\ri0", fcmd, " \\cell"), fixed = TRUE)
+  # a ruled blank row (inside_v lines: one cell a column) has it in every cell
+  ruled <- .blank_rows_of(.render1(df, blank_rows = 1L,
+    border = rtf_border(inside_v = rtf_border_line(), inside_h = rtf_border_line())))
+  expect_equal(lengths(regmatches(ruled, gregexpr("\\ql\\li0\\ri0\\fs18 \\cell", ruled, fixed = TRUE))), 2L)
+})

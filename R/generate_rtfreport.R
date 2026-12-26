@@ -1382,7 +1382,7 @@
     spanning_header, table_align = "left",
     cell_styles = NULL, color_index_map = NULL,
     blank_row_normalize = character(0), markup = "script",
-    dsplit = NULL, dsplit_offset = 0L, fs_cmd = "") {
+    dsplit = NULL, dsplit_offset = 0L, fs_cmd = "", blank_fs_cmd = "") {
 
   # The whole column-header block always renders over the ORIGINAL column
   # geometry -- only data rows use the decimal-split one (`dsplit$cellx`).
@@ -1493,18 +1493,22 @@
     } else {
       body_zone$inside_h
     }
+    # The empty paragraph of a blank cell carries what a data cell's does: its
+    # alignment and indents and the body font and size (#1219), so that a
+    # reader draws it one body line high, not at its own default size.
+    blank_par <- paste0("\\ql\\li0\\ri0", blank_fs_cmd, " \\cell")
     if (!any(vapply(c("top", "bottom", "left", "right", "inside_v"),
                     function(s) .has_line(b[[s]]), logical(1L)))) {
       # No rule touches it: the bare full-width spacer, as always.
       return(paste0("\\trowd\\trgaph0\\trleft0\\trrh", blank_h,
                     align_cmd, "\\clvertalb\\cellx", cellx[ncols],
-                    " \\cell\\row"))
+                    blank_par, "\\row"))
     }
     cx   <- if (.has_line(b$inside_v)) cellx else cellx[ncols]
     defs <- .build_cell_defs(cx, b, "\\clvertalb", color_index_map)
     paste0("\\trowd\\trgaph0\\trleft0\\trrh", blank_h, align_cmd,
            paste(defs, collapse = ""),
-           paste(rep(" \\cell", length(cx)), collapse = ""), "\\row")
+           paste(rep(blank_par, length(cx)), collapse = ""), "\\row")
   }
 
   # Data rows, with blank separator rows spliced in.
@@ -1643,8 +1647,10 @@
                                         tbl$row_height_twips,
                                         font_half_points, doc_row_height)
   effective <- metrics$rh
-  fs_cmd    <- paste0(.f_cmd_for(tbl$font, font_index_map),
-                      .fs_cmd_for(metrics$fs, font_half_points))
+  f_cmd     <- .f_cmd_for(tbl$font, font_index_map)
+  fs_cmd    <- paste0(f_cmd, .fs_cmd_for(metrics$fs, font_half_points))
+  # the blank rows' empty paragraphs: the same font and size, always written
+  blank_fs_cmd <- paste0(f_cmd, "\\fs", as.integer(metrics$fs %||% font_half_points))
 
   # Apply row_height_exact flag: negate twips value to signal \trrh exact height.
   .apply_exact <- function(h) {
@@ -1698,7 +1704,7 @@
         cell_styles     = cs_section,
         color_index_map = color_index_map,
         blank_row_normalize = tbl$blank_row_normalize %||% character(0),
-        markup = eff_markup, fs_cmd = fs_cmd,
+        markup = eff_markup, fs_cmd = fs_cmd, blank_fs_cmd = blank_fs_cmd,
         dsplit = dsplit, dsplit_offset = row_offset
       ))
       row_offset <- row_offset + n_this
@@ -1729,7 +1735,8 @@
     color_index_map = color_index_map,
     blank_row_normalize = tbl$blank_row_normalize %||% character(0),
     markup = eff_markup,
-    dsplit = dsplit, dsplit_offset = 0L, fs_cmd = fs_cmd
+    dsplit = dsplit, dsplit_offset = 0L, fs_cmd = fs_cmd,
+    blank_fs_cmd = blank_fs_cmd
   )
 }
 
