@@ -951,6 +951,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       units[[length(units) + 1L]] <- list(
         line = cl[["line"]], pos = range(g), text = cl[["text"]] %||% "",
         n_depth = if (length(g) == 1L && grepl("{n", cl[["text"]] %||% "", fixed = TRUE)) nd,
+        n_span = if (grepl("{n", cl[["text"]] %||% "", fixed = TRUE)) nd,
         align = cl[["align"]], bold = cl[["bold"]],
         top = cl[["border_top"]], bottom = cl[["border_bottom"]])
     }
@@ -958,19 +959,13 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
   lines <- sort(unique(vapply(units, `[[`, 1L, "line")))
   rows <- lapply(lines, function(ln) {
     u <- Filter(function(x) identical(x$line, ln), units)
+    u <- .plan_header_later_stands(u)
     u <- u[order(vapply(u, function(x) x$pos[1L], 1L))]
-    # a line of plain cells (each over one column, no align / bold / border;
-    # the N of a cell that spans a key does not make it styled) says one thing
-    # a column: of two cells on the same column the later one stands (#1237
-    # had the n_depth stop such a line with "overlaps the previous cell")
-    plain_cells <- all(vapply(u, function(x) x$pos[1L] == x$pos[2L] &&
-      is.null(x$align) && is.null(x$bold) && is.null(x$top) &&
-      is.null(x$bottom), NA))
-    if (plain_cells) {
-      at <- vapply(u, function(x) x$pos[1L], 1L)
-      u <- u[!duplicated(at, fromLast = TRUE)]
-    }
-    plain <- plain_cells && all(vapply(u, function(x) is.null(x$n_depth), NA))
+    # a line of plain cells (each over one column, no align / bold / border,
+    # no N of a spanning cell) is a character vector
+    plain <- all(vapply(u, function(x) x$pos[1L] == x$pos[2L] &&
+      is.null(x$n_depth) && is.null(x$align) && is.null(x$bold) &&
+      is.null(x$top) && is.null(x$bottom), NA))
     if (plain) {
       r <- rep("", n)
       for (x in u) r[x$pos[1L]] <- x$text
@@ -990,6 +985,36 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
     })
   })
   do.call(rtf_col_header, rows)
+}
+
+# Of two unstyled cells of one header line on the same column the later one
+# stands (#1242 for cells over one column).  An earlier cell that spans
+# several columns gives up the columns a later cell sits on, from its ends
+# (#1250): what is left of it stands over the columns that stay.  A cell that
+# would be cut in the middle, or that is styled (align / bold / border), is
+# left alone: the line then stops as before.
+.plan_header_later_stands <- function(u) {
+  styled <- function(x) !is.null(x$align) || !is.null(x$bold) ||
+    !is.null(x$top) || !is.null(x$bottom)
+  if (length(u) < 2L || any(vapply(u, styled, NA))) return(u)
+  keep <- rep(TRUE, length(u))
+  for (i in seq_along(u)[-1L]) {
+    mine <- u[[i]]$pos[1L]:u[[i]]$pos[2L]
+    for (j in seq_len(i - 1L)[keep[seq_len(i - 1L)]]) {
+      cols <- u[[j]]$pos[1L]:u[[j]]$pos[2L]
+      hit <- intersect(cols, mine)
+      if (!length(hit)) next
+      rest <- setdiff(cols, hit)
+      if (!length(rest)) {
+        keep[j] <- FALSE
+      } else if (all(diff(rest) == 1L)) {
+        u[[j]]$pos <- range(rest)
+        # left over one column, it says its number at its key's level
+        if (length(rest) == 1L) u[[j]]$n_depth <- u[[j]]$n_span
+      }
+    }
+  }
+  u[keep]
 }
 
 # `.values` is every spread column; a name is itself.  What a page prints
