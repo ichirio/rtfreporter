@@ -4654,7 +4654,7 @@ test_that("FT-PL1250-2 [FR-PL1026]: a styled cell, or a cut in the middle of a s
 
 # a spanning cell with {n} that a later cell on its line cut down to one column says
 # the number at the key it spans (the arm's), not that one column's (#1270)
-test_that("FT-PL1270-N [FR-PL1030]: a spanner cut by a later cell says the arm's N, with two keys, three keys and a Total column", {
+test_that("FT-PL1270-1 [FR-PL1030]: a spanner cut by a later cell says the arm's N, with two keys, three keys and a Total column", {
   skip_if_not_installed("cards")
   adsl <- cards::ADSL
   adsl$TRT <- as.character(adsl$ARM)
