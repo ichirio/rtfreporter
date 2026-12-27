@@ -981,6 +981,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       if (length(b)) a$border <- do.call(rtf_border, b)
       cc <- do.call(col_cell, a)
       if (!is.null(x$n_depth)) attr(cc, "n_depth") <- x$n_depth
+      if (isTRUE(x$n_cut)) attr(cc, "n_cut") <- TRUE
       cc
     })
   })
@@ -1010,7 +1011,7 @@ table_plan <- function(x = NULL, cols = NULL, rows = NULL, label = NULL,
       } else if (all(diff(rest) == 1L)) {
         u[[j]]$pos <- range(rest)
         # left over one column, it says its number at its key's level
-        if (length(rest) == 1L) u[[j]]$n_depth <- u[[j]]$n_span
+        if (length(rest) == 1L) { u[[j]]$n_depth <- u[[j]]$n_span; u[[j]]$n_cut <- TRUE }
       }
     }
   }
@@ -7598,7 +7599,7 @@ plan_n_candidates <- function(.plan) {
     }
     sum(suppressWarnings(as.numeric(unlist(v[.plan_n_once(v, keep)]))), na.rm = TRUE)
   }
-  one <- function(tpl, col, over = character(0), n_depth = NULL) {
+  one <- function(tpl, col, over = character(0), n_depth = NULL, n_cut = FALSE) {
     if (!is.character(tpl) || !length(tpl) ||
         !grepl("{", tpl, fixed = TRUE)) {
       return(tpl)
@@ -7679,11 +7680,29 @@ plan_n_candidates <- function(.plan) {
             pp[depth] %in% total_col && !(key %in% names(v))) {
           key <- paste(pp[seq_len(depth - 1L)], collapse = sep)
         }
-        # a cell that spans a key (its columns may be one) with no number
-        # of its own full key: the number at the key it spans, never a group's
-        # further out (over arm x sex, "Female" is not the arm's, #1252)
-        if (!is.null(n_depth) && !is.null(key) && !(key %in% names(v))) {
-          key <- paste(pp[seq_len(min(n_depth, depth))], collapse = sep)
+        # a cell that spans a key (its columns may be one, or left one by a
+        # later cell on its line) says the number at the key it spans, the
+        # arm's over arm x sex, never a group's further out (over arm x sex,
+        # "Female" is not the arm's, #1252).  With none there: an arm that
+        # really has one column says that column's number (#1252, #1259); a
+        # spanner a later cell cut down to one column does not -- that is
+        # one column's number under the arm's name -- and stops when the
+        # numbers are of the columns only.
+        if (!is.null(n_depth) && !is.null(key)) {
+          akey <- paste(pp[seq_len(min(n_depth, depth))], collapse = sep)
+          if (akey %in% names(v)) {
+            key <- akey
+          } else if (isTRUE(n_cut)) {
+            key <- akey
+            if (any(startsWith(names(v) %||% character(0), paste0(akey, sep)))) {
+              .ard_stop(sprintf(paste0(
+                "`col_header`: the cell %s says `%s` over %s, which has no number of its own; the numbers are of its columns, and a later cell on the line cut this one down to one of them.",
+                "\n  Give the number of %s in `values`, or write `{%s:sum}` for the number of the columns it covers."),
+                sQuote(gsub("\n", " ", tpl, fixed = TRUE)), tk, sQuote(levels_of(akey)), levels_of(akey), nm))
+            }
+          } else if (!(key %in% names(v))) {
+            key <- akey
+          }
         }
         val <- lookup(v, key, all_cols)
         # no column has a number at this cell's level, but the group it is in
@@ -7753,7 +7772,8 @@ plan_n_candidates <- function(.plan) {
       return(lapply(r, function(cc) {
         if (inherits(cc, "rtf_col_cell")) {
           cc$label <- one(cc$label, cell_col(cc$pos),
-                          cell_cols(cc$pos), attr(cc, "n_depth", exact = TRUE))
+                          cell_cols(cc$pos), attr(cc, "n_depth", exact = TRUE),
+                          isTRUE(attr(cc, "n_cut", exact = TRUE)))
         }
         cc
       }))
