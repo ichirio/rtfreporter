@@ -4319,14 +4319,17 @@ hn_plan <- function(values) {
   vapply(first$col_header[[1L]], function(z) as.character(z$label), "")
 }
 
-test_that("a header's {n} of a spanning cell: the arm's N also over one column; an own full key first; never another group's", {
+test_that("a header's {n} of a spanning cell: the arm's N also over one column; the arm's number first, an arm with one column and none its column's; never another group's", {
   skip_if_not_installed("cards")
   arms <- c("Placebo" = 86, "Xanomeline High Dose" = 84, "Xanomeline Low Dose" = 84)
   # Xanomeline Low Dose has the F column only
   expect_identical(hn_plan(arms)[-1L], c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=84)"))
-  # a number for the group's own full key still wins
+  # with the arm's number, a spanning cell says it, and not the one column's under it
   own <- c(arms, "Xanomeline Low Dose____F" = 50)
-  expect_identical(hn_plan(own)[-1L], c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=50)"))
+  expect_identical(hn_plan(own)[-1L], c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=84)"))
+  # an arm that has one column and no number of its own says its column's (#1252, #1259)
+  only_own <- c(arms[1:2], "Xanomeline Low Dose____F" = 50)
+  expect_identical(hn_plan(only_own)[-1L], c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=50)"))
   # a group the vector does not have stays NA (with the warning), another group's number is not taken
   expect_warning(x <- hn_plan(arms[c("Placebo", "Xanomeline High Dose")]), "could not be read")
   expect_identical(x[-1L], c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=NA)"))
@@ -4647,4 +4650,65 @@ test_that("FT-PL1250-2 [FR-PL1026]: a styled cell, or a cut in the middle of a s
   sty <- data.frame(line = c(1, 1), cols = c(".values", "Placebo"), text = c("all", "p"),
                     align = c(NA, "left"))
   expect_error(go(sty), "overlaps")
+})
+
+# a spanning cell with {n} that a later cell on its line cut down to one column says
+# the number at the key it spans (the arm's), not that one column's (#1270)
+test_that("FT-PL1270-N [FR-PL1030]: a spanner cut by a later cell says the arm's N, with two keys, three keys and a Total column", {
+  skip_if_not_installed("cards")
+  adsl <- cards::ADSL
+  adsl$TRT <- as.character(adsl$ARM)
+  adsl$AGE2 <- ifelse(adsl$AGE < 75, "young", "old")
+  arms <- c("Placebo" = 86, "Xanomeline High Dose" = 84, "Xanomeline Low Dose" = 84)
+  low <- c("Placebo____F" = 53, "Placebo____M" = 33, "Xanomeline High Dose____F" = 40,
+           "Xanomeline High Dose____M" = 44, "Xanomeline Low Dose____F" = 50, "Xanomeline Low Dose____M" = 34)
+  keys2 <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT, SEX),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  keys2 <- keys2[!is.na(keys2$SEX), ]
+  head_of <- function(d, cols, cells, values, total = FALSE) {
+    p <- table_plan(d, cols = cols, rows = c(group = "variable")) |> plan_cells("{n}") |>
+      plan_stub(name = "row_label", before = TRUE)
+    if (total) p <- plan_total(p)
+    out <- suppressMessages(plan_apply(plan_col_header(p, header = cells, values = values)))
+    first <- if (inherits(out, "rtftable")) out else out[[1L]]
+    unname(vapply(first$col_header[[1L]], function(z) as.character(if (is.list(z)) z$label else z), ""))
+  }
+  cut_cells <- function(later, span = "TRT", text = "{col1} (N={n})", on = ".values")
+    data.frame(line = 1, cols = c("row_label", on, later), span = c(NA, span, "SEX"), text = c("", text, "later"))
+  # the numbers at both levels, or the arm's only: the arm's N, from the left or the right
+  for (v in list(c(arms, low), arms)) {
+    expect_identical(head_of(keys2, c("TRT", "SEX"), cut_cells("SEX = M"), v)[-1L],
+                     c("Placebo (N=86)", "later", "Xanomeline High Dose (N=84)", "later", "Xanomeline Low Dose (N=84)", "later"))
+    expect_identical(head_of(keys2, c("TRT", "SEX"), cut_cells("SEX = F"), v)[-1L],
+                     c("later", "Placebo (N=86)", "later", "Xanomeline High Dose (N=84)", "later", "Xanomeline Low Dose (N=84)"))
+  }
+  # the numbers of the columns only: a stop, not one column's number under the arm's name
+  e <- expect_error(head_of(keys2, c("TRT", "SEX"), cut_cells("SEX = M"), low), "has no number of its own")
+  expect_match(conditionMessage(e), "cut this one down to one of them", fixed = TRUE)
+  expect_match(conditionMessage(e), "Give the number of Placebo in `values`", fixed = TRUE)
+  # nothing cut, the numbers of the columns only: as before, NA with the warning
+  expect_warning(x <- head_of(keys2, c("TRT", "SEX"), cut_cells("SEX = M")[1:2, ], low), "could not be read", fixed = TRUE)
+  expect_identical(x[2L], "Placebo (N=NA)")
+  # a cut that leaves the cell over two columns: the arm's N as always (three columns an arm)
+  three <- suppressMessages(normalize_ard(cards::ard_stack(adsl, .by = c(TRT, SEX, AGE2),
+    cards::ard_tabulate(variables = AGEGR1, statistic = ~ c("n", "p")))))
+  three <- three[!is.na(three$SEX) & !is.na(three$AGE2), ]
+  v3 <- c(arms, setNames(rep(10, 12), unlist(lapply(names(arms), function(a)
+    paste(a, rep(c("F", "M"), each = 2L), rep(c("old", "young"), 2L), sep = "____")))))
+  arm_n <- c("Placebo (N=86)", "Xanomeline High Dose (N=84)", "Xanomeline Low Dose (N=84)")
+  # a later cell that leaves the arm's cell over two columns of one group: the stop that names {n1} (as before); two that leave it over one: the arm's N
+  cells3 <- data.frame(line = 1, cols = c("row_label", ".values", "SEX = M"), span = c(NA, "TRT", "SEX"), text = c("", "{col1} (N={n})", "later"))
+  e <- expect_error(head_of(three, c("TRT", "SEX", "AGE2"), cells3, v3), "Write `{n1}` for the number of Placebo", fixed = TRUE)
+  cells3b <- data.frame(line = 1, cols = c("row_label", ".values", "SEX = M", "AGE2 = young"), span = c(NA, "TRT", "SEX", "AGE2"), text = c("", "{col1} (N={n})", "later", "again"))
+  expect_identical(grep("N=", head_of(three, c("TRT", "SEX", "AGE2"), cells3b, v3), value = TRUE), arm_n)
+  # a Total column beside spanning cells: the arms keep their N
+  with_total <- suppressMessages(normalize_ard(cards::bind_ard(
+    cards::ard_tabulate(adsl, by = c(TRT, SEX), variables = AGEGR1, denominator = adsl),
+    cards::ard_tabulate(adsl, by = TRT, variables = AGEGR1, denominator = adsl),
+    cards::ard_tabulate(adsl, variables = AGEGR1, denominator = adsl))))
+  got <- head_of(with_total, c("TRT", "SEX"), cut_cells("SEX = M")[1:2, ], c(arms, low), total = TRUE)
+  expect_true(all(c("Placebo (N=86)", "Xanomeline Low Dose (N=84)") %in% got))
+  # a cell over two arms still stops as the help says (#1256)
+  e <- expect_error(head_of(keys2, c("TRT", "SEX"), data.frame(line = 1, cols = c("row_label", ".values"), span = NA, text = c("", "All (N={n})")), c(arms, low)))
+  expect_match(conditionMessage(e), "Write `{n:sum}`", fixed = TRUE)
 })
