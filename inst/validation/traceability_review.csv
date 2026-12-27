@@ -4895,3 +4895,7 @@
 "FT-FM1263-1","FR-FM262","asserts","0 among n (p) cells: ""  0       "" under "" 12 (15.4)"", one wider with %; the same text as 0 (0.0), also beside a count of four digits","yes"
 "FT-FM1263-2","FR-FM262","asserts","78, 2176, -, NE, NA, blank, decimals, mean (SD), a range, 00 and a 0 with blanks of its own as they were; columns without an n (p) cell as they were","yes"
 "FT-FM1263-3","FR-FM262","asserts","n, mean (SD), median, range and counts over two pages: the 0 on page 2 padded, everything else as it was","yes"
+"FT-AS7308","FR-AS275","asserts","a 9 pt file then a 7 pt file: the one size line \fs14 stands in the second part, after its page set-up and before its first paragraph; 7 pt, 9 pt, 7 pt: \fs18 then \fs14; the first file's own head size is written once","yes"
+"FT-AS7308-2","FR-AS275","asserts","two files of one size and font: no size line, the font table as the first file's","yes"
+"FT-AS7308-3","FR-AS275","asserts","a later file whose fonts are numbered otherwise: the book's table has the new font at the end, its text font numbers are the book's, its default font is set (\fs14\f1) and a third file like the first sets size and font back","yes"
+"FT-AS7308-4","FR-AS275","asserts","a cover and a table of contents in front: one size line for the later file and the first file's head size unchanged","yes"

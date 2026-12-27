@@ -35,6 +35,104 @@
   .rtf_drop_close(lines[idx[1L]:length(lines)])
 }
 
+# The index of the last line of a section's preamble: the line after which
+# its first body paragraph may start.  rtfreporter emits, in order:
+#   \sectd
+#   \sbkpage\lndscpsxn\pgwsxn...   (page geometry)
+#   {\header ...}                  (optional)
+#   {\footer ...}                  (optional)
+# ...and the first BODY paragraph starts at the next \pard line.
+.rtf_section_body_start <- function(content) {
+  sectd_idx <- which(trimws(content) == "\\sectd")[1L]
+  insert_after <- sectd_idx
+  i <- sectd_idx + 1L
+  while (i <= length(content)) {
+    line <- trimws(content[i])
+    # Section page-property line (lone command run, not a paragraph).
+    is_preamble <- grepl("^\\\\(sbkpage|pgwsxn|pghsxn|marglsxn|margrsxn|margtsxn|margbsxn|lndscpsxn|pgnrestart|pgndec|pgnlcrm)", line) ||
+                   # Headers/footers are emitted as a single `{\header ...}` line.
+                   grepl("^\\{\\\\header\\b",  line) ||
+                   grepl("^\\{\\\\footer\\b",  line)
+    if (!is_preamble) break
+    insert_after <- i
+    i <- i + 1L
+  }
+  insert_after
+}
+
+# What a file's head (the lines before its first \sectd) sets for the whole
+# document: the text size (the half-points after \widowctrl), the default font
+# (\deff) and the font table's entries.  A part of a book printed after
+# another file must say these again, as its own head is dropped (#1272).
+.rtf_part_state <- function(lines) {
+  idx <- which(trimws(lines) == "\\sectd")[1L]
+  head <- lines[seq_len(if (is.na(idx)) length(lines) else idx - 1L)]
+  fs <- regmatches(head, regexec("\\\\widowctrl\\\\fs([0-9]+)", head))
+  fs <- Filter(length, fs)
+  deff <- regmatches(head, regexec("\\\\deff([0-9]+)", head))
+  deff <- Filter(length, deff)
+  fl <- grep("^\\{\\\\fonttbl", head)[1L]
+  list(fs = if (length(fs)) as.integer(fs[[1L]][2L]) else NA_integer_,
+       deff = if (length(deff)) as.integer(deff[[1L]][2L]) else 0L,
+       fonts = if (is.na(fl)) NULL else .rtf_font_entries(head[fl]))
+}
+
+# The {\fonttbl ...} line's entries: a data frame of the index \fN and the
+# rest of the group, which is what makes one font the same in two files.
+.rtf_font_entries <- function(line) {
+  ch <- strsplit(line, "")[[1L]]
+  depth <- 0L; start <- NA_integer_; groups <- character(0)
+  k <- 1L
+  while (k <= length(ch)) {
+    c1 <- ch[k]
+    if (c1 == "\\") { k <- k + 2L; next }
+    if (c1 == "{") {
+      depth <- depth + 1L
+      if (depth == 2L) start <- k
+    } else if (c1 == "}") {
+      if (depth == 2L) groups <- c(groups, paste(ch[start:k], collapse = ""))
+      depth <- depth - 1L
+    }
+    k <- k + 1L
+  }
+  groups <- groups[grepl("^\\{\\\\f[0-9]+", groups)]
+  data.frame(idx = as.integer(sub("^\\{\\\\f([0-9]+).*$", "\\1", groups)),
+             key = sub("^\\{\\\\f[0-9]+", "", groups),
+             stringsAsFactors = FALSE)
+}
+
+# A later file's font numbers in the book's table: a font the book has keeps
+# its number, one it has not is added at the end.  Returns the new numbers per
+# old one (`map`, named by the old number) and the book's entries.
+.rtf_merge_fonts <- function(book, part) {
+  map <- integer(0)
+  for (j in seq_len(nrow(part))) {
+    hit <- match(part$key[j], book$key)
+    if (is.na(hit)) {
+      book <- rbind(book, data.frame(idx = max(book$idx) + 1L, key = part$key[j],
+                                     stringsAsFactors = FALSE))
+      hit <- nrow(book)
+    }
+    map[as.character(part$idx[j])] <- book$idx[hit]
+  }
+  list(map = map, book = book)
+}
+
+# Write a part's font numbers (\fN, \afN) as the book's.
+.rtf_renumber_fonts <- function(lines, map) {
+  if (all(names(map) == as.character(map))) return(lines)
+  pat <- "(?<!\\\\)\\\\(a?f)([0-9]+)(?![0-9])"
+  hit <- grepl(pat, lines, perl = TRUE)
+  m <- gregexpr(pat, lines[hit], perl = TRUE)
+  regmatches(lines[hit], m) <- lapply(regmatches(lines[hit], m), function(v) {
+    kind <- sub("^\\\\(a?f)([0-9]+)$", "\\1", v)
+    old <- sub("^\\\\(a?f)([0-9]+)$", "\\2", v)
+    new <- ifelse(old %in% names(map), map[old], old)
+    paste0("\\", kind, new)
+  })
+  lines
+}
+
 # Sanitise a string into a valid RTF bookmark name (letters / digits /
 # underscores; <= 32 chars; must start with a letter).
 .sanitize_bookmark <- function(x) {
@@ -85,26 +183,7 @@
   sectd_idx <- which(trimws(content) == "\\sectd")[1L]
   if (is.na(sectd_idx)) return(content)
 
-  # Skip past the section preamble.  rtfreporter emits, in order:
-  #   \sectd
-  #   \sbkpage\lndscpsxn\pgwsxn...   (page geometry)
-  #   {\header ...}                  (optional)
-  #   {\footer ...}                  (optional)
-  # ...and the first BODY paragraph starts at the next \pard line.
-  # We insert immediately before that first body paragraph.
-  insert_after <- sectd_idx
-  i <- sectd_idx + 1L
-  while (i <= length(content)) {
-    line <- trimws(content[i])
-    # Section page-property line (lone command run, not a paragraph).
-    is_preamble <- grepl("^\\\\(sbkpage|pgwsxn|pghsxn|marglsxn|margrsxn|margtsxn|margbsxn|lndscpsxn|pgnrestart|pgndec|pgnlcrm)", line) ||
-                   # Headers/footers are emitted as a single `{\header ...}` line.
-                   grepl("^\\{\\\\header\\b",  line) ||
-                   grepl("^\\{\\\\footer\\b",  line)
-    if (!is_preamble) break
-    insert_after <- i
-    i <- i + 1L
-  }
+  insert_after <- .rtf_section_body_start(content)
 
   inserts <- character(0)
   inserts <- c(inserts,
@@ -1262,14 +1341,51 @@ assemble_rtf <- function(input_files = NULL, output_file, overwrite = FALSE,
   }
 
   # ── Files 2..N ─────────────────────────────────────────────────────────
+  # The book has the first file's head, so its size and fonts.  Each later
+  # file brings its own: its font numbers are written as the book's, and its
+  # part begins with its own size and default font where they differ from
+  # those in force (#1272).
+  st1 <- .rtf_part_state(lines1)
+  cur_fs <- st1$fs
+  cur_f  <- st1$deff
+  book_fonts <- st1$fonts
+  n_fonts0 <- if (is.null(book_fonts)) 0L else nrow(book_fonts)
   for (i in seq_along(input_files)[-1L]) {
-    content <- .rtf_extract_section_content(readLines(input_files[i],
-                                                       warn = FALSE))
+    lines_i <- readLines(input_files[i], warn = FALSE)
+    st <- .rtf_part_state(lines_i)
+    content <- .rtf_extract_section_content(lines_i)
+    new_f <- cur_f
+    if (!is.null(book_fonts) && !is.null(st$fonts) && nrow(st$fonts)) {
+      mg <- .rtf_merge_fonts(book_fonts, st$fonts)
+      book_fonts <- mg$book
+      content <- .rtf_renumber_fonts(content, mg$map)
+      d <- as.character(st$deff)
+      new_f <- if (d %in% names(mg$map)) unname(mg$map[d]) else st$deff
+    }
     if (use_toc) {
       content <- .insert_bookmark(content, bookmarks[i],
                                    outline_label = file_outline_labels[[i]])
     }
+    own <- character(0)
+    if (!is.na(st$fs) && !identical(st$fs, cur_fs)) {
+      own <- paste0(own, "\\fs", st$fs)
+      cur_fs <- st$fs
+    }
+    if (!identical(as.integer(new_f), as.integer(cur_f))) {
+      own <- paste0(own, "\\f", new_f)
+      cur_f <- new_f
+    }
+    if (length(own)) {
+      at <- .rtf_section_body_start(content)
+      content <- append(content, own, after = at)
+    }
     body <- c(body, "\\sect", content)
+  }
+  if (!is.null(book_fonts) && nrow(book_fonts) > n_fonts0) {
+    fl <- grep("^\\{\\\\fonttbl", body)[1L]
+    add <- book_fonts[-seq_len(n_fonts0), , drop = FALSE]
+    body[fl] <- paste0(sub("\\}$", "", body[fl]),
+                       paste0("{\\f", add$idx, add$key, collapse = ""), "}")
   }
 
   # The assembled document's own page count, known only here.  Front matter
