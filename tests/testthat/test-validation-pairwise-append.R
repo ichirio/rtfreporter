@@ -243,7 +243,7 @@
   body <- sub("^.*\\\\cellx[0-9]+", "", line)
   body <- sub("\\\\row\\s*$", "", body)
   cells <- strsplit(body, "\\\\cell(?!x)", perl = TRUE)[[1L]]
-  cells <- sub("^\\\\q[lcr]\\\\li0\\\\ri0 ?", "", cells)
+  cells <- sub("^\\\\q[lcr]\\\\li[0-9]+(?:\\\\fi-?[0-9]+)?\\\\ri0 ?", "", cells, perl = TRUE)
   cells <- gsub("\\\\u160\\?", " ", cells)
   sub(" +$", "", cells)
 }

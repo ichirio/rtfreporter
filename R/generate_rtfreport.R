@@ -816,10 +816,14 @@
 .build_cell_content <- function(text, align = "left", bold = FALSE, italic = FALSE,
                                  underline = FALSE, indent_twips = 0L,
                                  pad_l = 72L, pad_r = 72L, color_idx = NULL,
-                                 fs_cmd = "") {
+                                 fs_cmd = "", hang = 0L) {
   align_cmd <- switch(align, left = "\\ql", right = "\\qr", center = "\\qc", "\\ql")
   li <- as.integer(pad_l) + as.integer(indent_twips)
   ri <- as.integer(pad_r)
+  # a hanging indent: the first line stays where it is, the next ones start
+  # `hang` twips in (.hang_for_blanks())
+  hang_cmd <- .fi_cmd(hang)
+  li <- li + hang
 
   # Apply decorations inside-out (outermost last so they wrap correctly).
   if (underline) text <- paste0("\\ul ", text, "\\ulnone ")
@@ -831,7 +835,64 @@
     text <- paste0("\\cf", as.integer(color_idx), " ", text, "\\cf1 ")
   }
 
-  paste0(align_cmd, "\\li", li, "\\ri", ri, fs_cmd, " ", text, "\\cell")
+  paste0(align_cmd, "\\li", li, hang_cmd, "\\ri", ri, fs_cmd, " ", text, "\\cell")
+}
+
+# \fi is a paragraph property: it stays set for every later paragraph until a
+# \pard, so the cells after a hanging one must say \fi0 or they start left of
+# the cell (Word and LibreOffice both).  `.run_ctx$hang_open` is TRUE from a
+# hanging cell until the next \pard (a title or footnote paragraph, a page).
+.fi_cmd <- function(hang = 0L) {
+  if (hang > 0L) {
+    .run_ctx$hang_open <- TRUE
+    return(paste0("\\fi-", hang))
+  }
+  if (isTRUE(.run_ctx$hang_open)) {
+    .run_ctx$hang_open <- FALSE
+    return("\\fi0")
+  }
+  ""
+}
+
+# -- Hanging indent of a label that starts with blanks ------------------------
+
+# A row label indented by fixed spaces ("\u160?\u160?Alanine ...", plan_stub(),
+# hierarchies, listings from gt / rtables) that is longer than its column wraps
+# to the left edge, like a system organ class.  A left-aligned cell whose text
+# starts with blanks gets a hanging indent of their width: the first line stays
+# where it is, a wrapped line starts under the text.  Every such cell gets it,
+# not only the ones that wrap: a cell's width and the width of its text are
+# estimates, and the first line is the same either way.  A line after the
+# user's own `\line` that starts with as many blanks gets them taken out
+# (the hanging indent puts it there), so it is not indented twice.
+# Returns list(text, hang): hang is 0 when the cell has no leading blanks.
+.hang_for_blanks <- function(text, align, fs_cmd = "") {
+  none <- list(text = text, hang = 0L)
+  if (!identical(align, "left")) return(none)
+  blank <- "(?:\\\\u160\\?| )"
+  m <- regmatches(text, regexpr(paste0("^", blank, "+"), text, perl = TRUE))
+  if (!length(m)) return(none)
+  k <- length(gregexpr(blank, m, perl = TRUE)[[1L]])
+  font <- attr(fs_cmd, "font", exact = TRUE) %||% .run_ctx$band_font
+  hp   <- attr(fs_cmd, "hp", exact = TRUE) %||% 18L
+  w <- as.integer(round(.blank_twips(font, hp)) * k)
+  # the user's blanks after a \line, as many as the cell's own
+  rx <- paste0("(\\\\line )((?:", blank, "){0,", k, "})")
+  text <- gsub(rx, "\\1", text, perl = TRUE)
+  list(text = text, hang = w)
+}
+
+# The width of one blank (a no-break space is as wide as a space), twips.
+# Courier New, Arial and Times New Roman by the width tables of text_width_in();
+# the fixed-pitch Japanese fonts (MS Mincho, MS Gothic) set a half-width blank
+# at half an em, not the 0.6 em of Courier.
+.blank_twips <- function(font, hp) {
+  key <- .font_key(font)
+  if (key %in% c("ms_mincho", "ms_gothic", "ms_\u660e\u671d", "ms_\u30b4\u30b7\u30c3\u30af",
+                 "\uff2d\uff33_\u660e\u671d", "\uff2d\uff33_\u30b4\u30b7\u30c3\u30af")) {
+    return(0.5 * hp / 2 * 20)
+  }
+  text_width_in(" ", font, hp) * 1440
 }
 
 # Top / bottom cell padding, as cell-definition commands written before a
@@ -1169,11 +1230,11 @@
       align_cmd <- switch(al, left = "\\ql", right = "\\qr",
                               center = "\\qc", "\\qc")
       cell_contents <- c(cell_contents,
-        paste0(align_cmd, "\\li", pad_l, "\\ri", pad_r, fs_cmd, " ", label, "\\cell"))
+        paste0(align_cmd, "\\li", pad_l, .fi_cmd(), "\\ri", pad_r, fs_cmd, " ", label, "\\cell"))
       j <- as.integer(sp$to) + 1L
     } else {
       cell_contents <- c(cell_contents,
-        paste0("\\ql\\li", pad_l, "\\ri", pad_r, fs_cmd, " \\cell"))
+        paste0("\\ql\\li", pad_l, .fi_cmd(), "\\ri", pad_r, fs_cmd, " \\cell"))
       j <- j + 1L
     }
   }
@@ -1262,11 +1323,16 @@
       color_hex <- cs$color[j]
   }
   if (!is.null(force_align)) align <- force_align
+  # a left-aligned label that starts with blanks hangs (decimal halves, with
+  # `force_align`, do not)
+  hang <- if (is.null(force_align)) .hang_for_blanks(text, align, fs_cmd)
+          else list(text = text, hang = 0L)
+  text <- hang$text
   # Resolve the colour hex to a colour-table index (NULL -> default black).
   color_idx <- if (!is.null(color_hex) && !is.null(color_index_map))
                  color_index_map[[color_hex]] else NULL
   .build_cell_content(text, align, bold, itl, ul, indent, pad_l, pad_r,
-                      color_idx = color_idx, fs_cmd = fs_cmd)
+                      color_idx = color_idx, fs_cmd = fs_cmd, hang = hang$hang)
 }
 
 # Render one data row.
@@ -1599,6 +1665,7 @@
                              doc_row_height = NULL, doc_pad_l = 0L, doc_pad_r = 0L,
                              doc_markup = "script", doc_pad_t = 0L,
                              doc_pad_b = 0L) {
+  .run_ctx$hang_open <- FALSE   # a table starts with no hanging cell before it
   border   <- tbl$border
   col_spec <- tbl$col_spec
   # Markup: the table's own setting wins; otherwise inherit the document default.
@@ -1645,6 +1712,10 @@
   effective <- metrics$rh
   fs_cmd    <- paste0(.f_cmd_for(tbl$font, font_index_map),
                       .fs_cmd_for(metrics$fs, font_half_points))
+  # the table's font and size, for the width of its label blanks
+  # (.hang_for_blanks())
+  attr(fs_cmd, "font") <- tbl$font %||% .run_ctx$band_font
+  attr(fs_cmd, "hp")   <- as.integer(metrics$fs %||% font_half_points)
 
   # Apply row_height_exact flag: negate twips value to signal \trrh exact height.
   .apply_exact <- function(h) {

@@ -202,13 +202,13 @@ test_that("a concentration row renders two cells per visit", {
   mean_row <- grep("Mean", out, fixed = TRUE)[1L]
   expect_equal(.n_cells(out[mean_row]), 1L + 2L * HALF)  # stub + 6 x 2
   # Mean = "1025.0" -> one decimal
-  expect_match(out[mean_row], "\\\\qr\\\\li0\\\\ri0 1025\\\\cell")
+  expect_match(out[mean_row], "\\\\qr\\\\li0(\\\\fi0)?\\\\ri0 1025\\\\cell")
   expect_match(out[mean_row], "\\\\ql\\\\li0\\\\ri0 [.]0\\\\cell")
 
   # ... while SD = "205.00" carries two, on the same column: differing decimal
   # counts are exactly what the split has to line up
   sd_row <- grep(" SD\\\\cell", out)[1L]
-  expect_match(out[sd_row], "\\\\qr\\\\li0\\\\ri0 205\\\\cell")
+  expect_match(out[sd_row], "\\\\qr\\\\li0(\\\\fi0)?\\\\ri0 205\\\\cell")
   expect_match(out[sd_row], "\\\\ql\\\\li0\\\\ri0 [.]00\\\\cell")
 })
 
