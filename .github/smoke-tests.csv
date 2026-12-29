@@ -1,0 +1,43 @@
+# The representative tests a pull request into next or spec-v3 runs (quick-check.yaml,
+# the user 2026-12-06): one or two files per feature.  The full suite runs nightly on next.
+# A file named here that is gone fails the job; a new feature adds its line here.
+file,feature
+test-rtftable-construction.R,rtftable construction
+test-assemble-spec.R,report assembly from a spec
+test-rtf-generation.R,RTF generation end to end
+test-document-rendering.R,document rendering
+test-paginate.R,row pagination
+test-paginate-cols.R,column pagination
+test-col-header.R,column header
+test-stub-spec.R,stub columns
+test-listing.R,listing
+test-decimal-split.R,decimal alignment
+test-num-format.R,number formatting
+test-blank-rows.R,blank rows
+test-collapse-repeats.R,collapse repeats
+test-sort-by.R,sorting
+test-as-rtftables.R,as_rtftables
+test-plan-validation.R,table plan
+test-plan-preset-look.R,plan look presets
+test-plan-append.R,plan_append
+test-ard-combine.R,ARD to table
+test-gt-group.R,gt adapter
+test-flextable-adapter.R,flextable adapter
+test-rtables-adapter.R,rtables adapter
+test-rlistings-adapter.R,rlistings adapter
+test-gtsummary-adapter.R,gtsummary adapter
+test-style-verbs.R,style verbs
+test-border-group.R,borders
+test-default-widths.R,column widths
+test-font-table.R,fonts
+test-title-footnote.R,titles and footnotes
+test-page-tokens.R,page tokens
+test-plot.R,figures
+test-watermark.R,watermark
+test-layout.R,page layout
+test-assemble-toc-layout.R,table of contents
+test-flow.R,flow placement
+test-ai-paste.R,AI manual
+test-validation-kit.R,validation kit
+test-api-surface.R,API surface
+test-pipe-api.R,pipe API
