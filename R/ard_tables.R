@@ -538,9 +538,9 @@
 # for that row, which is what makes a fallback chain work.
 
 .ard_tokens <- function(tpl) {
-  m <- regmatches(tpl, gregexpr("[{][^{}]+[}]", tpl))[[1]]
-  if (!length(m)) return(character(0))
-  m
+  m <- gregexpr("[{][^{}]+[}]", tpl)[[1L]]
+  if (is.na(m[1L]) || m[1L] < 0L) return(character(0))
+  substring(tpl, m, m + attr(m, "match.length") - 1L)
 }
 
 .ard_token_parts <- function(tok) {
@@ -695,17 +695,76 @@
   lapply(x, .ard_chain_el, one_sided = one_sided)
 }
 
+# The records `i` of a long frame's columns (`cols`, as.list() of it): what
+# `d[i, , drop = FALSE]` holds, without building a data frame a row or a
+# cell (#1274).  The readers of a record below take either.
+.ard_records <- function(cols, i) {
+  lapply(cols, function(v) {
+    if (length(dim(v)) == 2L) v[i, , drop = FALSE] else v[i]
+  })
+}
+
+# A `rows` template for every record of the columns `rec`: what
+# .ard_label_text() makes of one record at a time.  A template without a
+# condition that names plain columns only is filled from those whole columns;
+# any other one (a condition is the caller's own R, and a statistic's name is
+# one record's) is read record by record.
+.ard_row_texts <- function(chain, rec, n) {
+  el <- chain[[1L]]
+  if (is.null(el$cond)) {
+    tokens <- .ard_tokens(el$tpl)
+    names_of <- substr(tokens, 2L, nchar(tokens) - 1L)
+    plain <- vapply(names_of, function(nm) {
+      v <- rec[[nm, exact = TRUE]]
+      !nm %in% .ard_guard_skip && is.null(dim(v)) &&
+        (is.factor(v) || (is.atomic(v) && !is.null(v) && !is.object(v)))
+    }, NA)
+    if (all(plain)) {
+      out <- rep(el$tpl, n)
+      for (i in seq_along(tokens)) {
+        value <- as.character(rec[[names_of[i], exact = TRUE]])
+        out <- vapply(seq_len(n), function(j)
+          sub(tokens[i], value[j], out[j], fixed = TRUE), "")
+      }
+      return(out)
+    }
+  }
+  vapply(seq_len(n), function(j)
+    .ard_label_text(chain, .ard_records(rec, j), rec$.label[j]), "")
+}
+
+# widen_ard()'s long frame, one row a line of a cell, built once from the
+# pieces of all the records; `rec` is the columns of the long ARD.  The row
+# keys are read from each piece's first record.
+.ard_long_of <- function(pieces, rec, rowrefs) {
+  all_of <- function(name) unlist(lapply(pieces, `[[`, name))
+  first <- all_of("first")
+  dep <- all_of("dep")
+  long <- data.frame(
+    .lab = all_of("lab"), .col = all_of("col"), .valn = all_of("valn"),
+    .valc = unname(all_of("valc")), .tpl = unname(all_of("tpl")),
+    .guard = unname(all_of("guard")),
+    .depth = if (".depth" %in% names(rec)) rec$.depth[dep] else
+      rep(1L, length(dep)),
+    .overall = if (".overall" %in% names(rec)) rec$.overall[dep] else
+      rep(FALSE, length(dep)),
+    .var = rec$variable[first], stringsAsFactors = FALSE)
+  for (r in rowrefs) long[[r$out]] <- as.character(rec[[r$ref]][first])
+  long
+}
+
 # What a guard sees: every statistic of the record by name, plus the record's
 # own columns -- the keys, `.label`, `.depth`, `.kind`, `variable`.  A guard
 # naming something absent, or erroring, is FALSE and the chain moves on, which
 # is the same rule as "a token of this template has no value".  That is why
 # guards need no new concept: they are one more way for an element not to
 # apply.
+.ard_guard_skip <- c("stat", "stat_name", "stat_label", "stat_fmt", "fmt_fun",
+                     "warning", "error")
+
 .ard_guard_data <- function(s) {
   out <- as.list(stats::setNames(s$stat, s$stat_name))
-  skip <- c("stat", "stat_name", "stat_label", "stat_fmt", "fmt_fun",
-            "warning", "error")
-  for (cn in setdiff(names(s), skip)) {
+  for (cn in setdiff(names(s), .ard_guard_skip)) {
     v <- s[[cn]]
     if (is.list(v)) next
     out[[cn]] <- v[[1L]]
@@ -1000,7 +1059,7 @@
 # values as the template prints them (first = the one kept), the ARD columns
 # that tell the records apart (`skip` = those the table already uses).
 .ard_lost_values <- function(s, tpl, skip, round_type) {
-  if (is.na(tpl) || nrow(s) < 2L) return(NULL)
+  if (is.na(tpl) || length(s$stat_name) < 2L) return(NULL)
   sn <- as.character(s$stat_name)
   # (every statistic once -- nearly every cell: none can be lost)
   if (!anyDuplicated(sn)) return(NULL)
@@ -2921,8 +2980,7 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
       if (!inherits(parts[[i]], "formula")) next
       ch <- .ard_chain(parts[i], one_sided = TRUE)
       cn <- if (nzchar(nms[i])) nms[i] else paste0(".rowtpl", i)
-      d[[cn]] <- vapply(seq_len(nrow(d)), function(j)
-        .ard_label_text(ch, d[j, , drop = FALSE], d$.label[j]), "")
+      d[[cn]] <- .ard_row_texts(ch, as.list(d), nrow(d))
       parts[[i]] <- cn
       nms[i] <- cn
     }
@@ -3079,27 +3137,32 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
     invisible()
   }
   idx <- split(seq_len(nrow(d)), factor(gid, levels = unique(gid)))
+  rec <- as.list(d)
+  # a piece: the rows one record makes.  `first` is the record its variable
+  # and row keys are read from, `dep` the one(s) its depth is
+  piece <- function(lab, col, valc, tpl, guard, first, dep,
+                    valn = rep(NA_real_, length(valc))) {
+    n <- length(valc)
+    list(lab = lab, col = rep(col, n), valn = valn, valc = valc, tpl = tpl,
+         guard = guard, first = rep(first, n), dep = rep_len(dep, n))
+  }
   for (ii in idx) {
     if (!length(ii)) next
-    sub <- d[ii, , drop = FALSE]
-    key_vals <- lapply(rowrefs, function(r) as.character(sub[[r$ref]][1L]))
+    sub <- .ard_records(rec, ii)
     ckey <- colkey[ii][1L]
 
     if (identical(stats, "rows")) {
       labs <- if (length(labref) && !identical(labref[[1]]$ref, ".label"))
         lab_src[ii] else as.character(sub$stat_label)
-      pieces[[length(pieces) + 1L]] <- data.frame(
-        .lab  = labs,
-        .col  = ckey,
-        .valn = if (rows_numeric) suppressWarnings(as.numeric(sub$stat))
-                else NA_real_,
-        .valc = if (rows_numeric) NA_character_ else as.character(sub$stat_fmt),
-        .tpl = NA_character_, .guard = NA_character_,
-        .depth = if (".depth" %in% names(sub)) sub$.depth else 1L,
-        .overall = if (".overall" %in% names(sub)) sub$.overall else FALSE,
-        .var = sub$variable[1L],
-        .keys = I(rep(list(key_vals), nrow(sub))),
-        stringsAsFactors = FALSE)
+      n <- length(ii)
+      pieces[[length(pieces) + 1L]] <- piece(
+        labs, ckey,
+        valn = if (rows_numeric) suppressWarnings(as.numeric(sub$stat))
+               else rep(NA_real_, n),
+        valc = if (rows_numeric) rep(NA_character_, n)
+               else as.character(sub$stat_fmt),
+        tpl = rep(NA_character_, n), guard = rep(NA_character_, n),
+        first = ii[1L], dep = ii)
       next
     }
 
@@ -3127,7 +3190,7 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
       # sets from the hierarchy or `variable_level`), not whatever column
       # `label` names: `label = "stat_name"` labels one record's lines
       labs <- if (".label" %in% names(sub)) as.character(sub$.label) else
-        rep(NA_character_, nrow(sub))
+        rep(NA_character_, length(ii))
       lvs  <- unique(labs[!is.na(labs)])
       named_ln <- nzchar(entry$labels)
       if (length(lvs) > 1L && any(named_ln)) {
@@ -3147,7 +3210,7 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
           if (is.na(lv)) is.na(labs) else (!is.na(labs) & labs == lv))
       } else list(rep(TRUE, length(ii)))
       for (sel in grp) {
-        s2 <- sub[sel, , drop = FALSE]
+        s2 <- .ard_records(rec, ii[sel])
         # an unnamed line's label is `label`'s value for the record, when
         # it has one value there
         lsel <- unique(lab_src[ii][sel])
@@ -3162,35 +3225,29 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
             .ard_label_text(lab_chain, s2, z), "")
         }
         for (i in seq_along(picks)) note_lost(s2, picks[[i]]$tpl, labs_out[i], ckey)
-        pieces[[length(pieces) + 1L]] <- data.frame(
-          .lab = unname(labs_out), .col = ckey, .valn = NA_real_, .valc = vals,
-          .tpl = vapply(picks, function(z) z$tpl, ""),
-          .guard = vapply(picks, function(z) z$guard, ""),
-          .depth = if (".depth" %in% names(s2)) s2$.depth[1L] else 1L,
-          .overall = if (".overall" %in% names(s2)) s2$.overall[1L] else FALSE,
-          .var = s2$variable[1L],
-          .keys = I(rep(list(key_vals), length(vals))),
-          stringsAsFactors = FALSE)
+        pieces[[length(pieces) + 1L]] <- piece(
+          unname(labs_out), ckey, vals,
+          tpl = vapply(picks, function(z) z$tpl, ""),
+          guard = vapply(picks, function(z) z$guard, ""),
+          first = ii[1L], dep = ii[sel][1L])
       }
     } else {
       labs <- lab_src[ii]
       for (lv in unique(labs)) {
         sel <- if (is.na(lv)) is.na(labs) else (!is.na(labs) & labs == lv)
-        s2 <- sub[sel, , drop = FALSE]
+        s2 <- .ard_records(rec, ii[sel])
         if (one_record) {
-          .ard_check_one_value(s2, entry$chains[[1L]], rowrefs, key_vals, ckey)
+          .ard_check_one_value(
+            s2, entry$chains[[1L]], rowrefs,
+            lapply(rowrefs, function(r) as.character(sub[[r$ref]][1L])), ckey)
         }
         pk <- .ard_chain_pick(entry$chains[[1L]], s2, rounding)
         v <- pk$v
         note_lost(s2, pk$tpl, lv, ckey)
         if (!is.null(lab_chain)) lv <- .ard_label_text(lab_chain, s2, lv)
-        pieces[[length(pieces) + 1L]] <- data.frame(
-          .lab = lv, .col = ckey, .valn = NA_real_, .valc = v,
-          .tpl = pk$tpl, .guard = pk$guard,
-          .depth = if (".depth" %in% names(s2)) s2$.depth[1L] else 1L,
-          .overall = if (".overall" %in% names(s2)) s2$.overall[1L] else FALSE,
-          .var = s2$variable[1L],
-          .keys = I(list(key_vals)), stringsAsFactors = FALSE)
+        pieces[[length(pieces) + 1L]] <- piece(
+          lv, ckey, v, tpl = pk$tpl, guard = pk$guard,
+          first = ii[1L], dep = ii[sel][1L])
       }
     }
   }
@@ -3214,15 +3271,7 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
                    list(message = .ard_no_cell_message(d, cells, stats),
                         call = NULL)))
   }
-  long <- do.call(rbind, pieces)
-
-  # ---- explode the stashed key values into columns ------------------------
-  for (i in seq_along(rowrefs)) {
-    long[[rowrefs[[i]]$out]] <- vapply(long$.keys, function(k) {
-      v <- k[[i]]; if (is.null(v) || !length(v)) NA_character_ else as.character(v)
-    }, "")
-  }
-  long$.keys <- NULL
+  long <- .ard_long_of(pieces, rec, rowrefs)
   keep_val <- if (rows_numeric) !is.na(long$.valn) else !is.na(long$.valc)
   long <- long[keep_val | TRUE, , drop = FALSE]
 
@@ -3887,13 +3936,14 @@ widen_ard <- function(x, cols, rows = NULL, label = ".label",
     single <- split(one, factor(grec[one], levels = unique(grec[one])))
     single_at <- match(grec, names(single))
   }
+  cols <- as.list(d)
   pass <- vapply(split(seq_len(nrow(d)), factor(rec, levels = unique(rec))),
                  function(ii) {
     if (!is.null(single) && !is.na(single_at[ii[1L]])) {
       gi <- single[[single_at[ii[1L]]]]
       ii <- c(ii, gi[!sn_all[gi] %in% sn_all[ii]])
     }
-    gd <- .ard_guard_data(d[ii, , drop = FALSE])
+    gd <- .ard_guard_data(.ard_records(cols, ii))
     ok <- vapply(conds, function(cnd) {
       v <- tryCatch(eval(cnd, gd, env), error = function(e) NA)
       if (!is.logical(v) || length(v) != 1L) NA else v
